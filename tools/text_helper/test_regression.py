@@ -1,8 +1,11 @@
 import importlib.util
+import os
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 sys.modules.setdefault("debugpy", types.SimpleNamespace())
@@ -172,6 +175,77 @@ class TextHelperRegressionTests(unittest.TestCase):
         )
         text = decode_text(entry["bytes"], text_helper.Languages.English)
         self.assertRegex(text, r"_\[\d+\]TopŇŇ_\[\d+\]Bottom")
+
+
+@unittest.skipIf(TEXT_HELPER_IMPORT_ERROR is not None, f"text_helper dependencies missing: {TEXT_HELPER_IMPORT_ERROR}")
+class TextHelperBuildTests(unittest.TestCase):
+    def run_main(self, fonts_rebuilt):
+        calls = []
+        with mock.patch.object(text_helper, "update_font_files", return_value=fonts_rebuilt), \
+                mock.patch.object(text_helper, "update_xlsx_file"), \
+                mock.patch.object(text_helper, "are_text_build_artifacts_newer", return_value=False), \
+                mock.patch.object(text_helper, "generate_tables", side_effect=lambda: calls.append("fonts")), \
+                mock.patch.object(text_helper, "transfer_xlsx_to_dict", side_effect=lambda: calls.append("xlsx")), \
+                mock.patch.object(text_helper, "update_text_files", side_effect=lambda lang: calls.append("text")), \
+                mock.patch.object(sys, "argv", ["main.py", "english", "release", "local"]):
+            text_helper.main()
+        return calls
+
+    def test_text_rebuild_loads_font_widths_when_fonts_are_up_to_date(self):
+        self.assertEqual(self.run_main(fonts_rebuilt=False), ["fonts", "xlsx", "text"])
+
+    def test_text_rebuild_reuses_font_widths_from_a_font_rebuild(self):
+        self.assertEqual(self.run_main(fonts_rebuilt=True), ["xlsx", "text"])
+
+    def test_text_artifacts_for_another_language_are_rebuilt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            paths = {
+                "TRANSLATED_H_PATH": tmp / "translated_text.h",
+                "TRANSLATED_CPP_PATH": tmp / "translated_text.cpp",
+                "OUTPUT_JSON_PATH": tmp / "output.json",
+                "TEXT_LANG_PATH": tmp / "text_lang",
+            }
+            source = tmp / "text.xlsx"
+            source.write_text("")
+            for path in paths.values():
+                path.write_text("")
+            paths["TEXT_LANG_PATH"].write_text(text_helper.Languages.French.name)
+            with mock.patch.multiple(text_helper, **paths), \
+                    mock.patch.object(text_helper, "get_text_source_files", return_value=[source]), \
+                    mock.patch.object(text_helper.debugpy, "is_client_connected", return_value=False, create=True):
+                self.assertFalse(text_helper.are_text_build_artifacts_newer(text_helper.Languages.English))
+                self.assertTrue(text_helper.are_text_build_artifacts_newer(text_helper.Languages.French))
+
+    def test_text_rebuild_does_not_consult_the_generated_file_list(self):
+        with mock.patch.object(text_helper, "generate_text_files") as generate, \
+                mock.patch.object(text_helper, "are_generated_files_stale", side_effect=AssertionError("staleness was consulted")), \
+                mock.patch.object(text_helper.debugpy, "is_client_connected", return_value=False, create=True):
+            text_helper.update_text_files(text_helper.Languages.English)
+        generate.assert_called_once_with(text_helper.Languages.English)
+
+    def test_text_artifacts_older_than_a_font_are_rebuilt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            paths = {
+                "TRANSLATED_H_PATH": tmp / "translated_text.h",
+                "TRANSLATED_CPP_PATH": tmp / "translated_text.cpp",
+                "OUTPUT_JSON_PATH": tmp / "output.json",
+                "TEXT_LANG_PATH": tmp / "text_lang",
+            }
+            source = tmp / "text.xlsx"
+            source.write_text("")
+            for path in paths.values():
+                path.write_text("")
+            paths["TEXT_LANG_PATH"].write_text(text_helper.Languages.English.name)
+            font = tmp / "font.png"
+            font.write_text("")
+            newer = paths["TEXT_LANG_PATH"].stat().st_mtime + 10
+            os.utime(font, (newer, newer))
+            with mock.patch.multiple(text_helper, THIS_SCRIPT_PATH=source, TEXT_XLSX_PATH=source, **paths), \
+                    mock.patch.object(text_helper, "get_font_source_files", return_value=[font]), \
+                    mock.patch.object(text_helper.debugpy, "is_client_connected", return_value=False, create=True):
+                self.assertFalse(text_helper.are_text_build_artifacts_newer(text_helper.Languages.English))
 
 
 if __name__ == "__main__":

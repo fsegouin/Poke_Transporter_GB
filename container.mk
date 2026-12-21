@@ -202,10 +202,21 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES),-iquote $(CURDIR)/$(dir)) \
 
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: all clean
+.PHONY: all clean FORCE
 
-GENERATE_STAMP := $(BUILD)/.generate_data.$(BUILD_LANG).$(BUILD_TYPE).stamp
-BUILD_STAMP := $(BUILD)/.build.$(BUILD_LANG).$(BUILD_TYPE).stamp
+# One stamp per step for every language and build type, $(BUILD_CONFIG) says which one they're for
+GENERATE_STAMP := $(BUILD)/.generate_data.stamp
+BUILD_STAMP := $(BUILD)/.build.stamp
+BUILD_CONFIG := $(BUILD)/.build_config
+
+# Everything the generate step reads
+GENERATE_INPUTS := container.mk compress_lz10.sh compression_header.sh tools/generate_gba_payloads.sh \
+	$(shell find tools/text_helper/main.py tools/text_helper/text.xlsx tools/text_helper/fonts \
+		tools/gb-payload-generator/Makefile tools/gb-payload-generator/include tools/gb-payload-generator/src \
+		tools/gba-payload-generator/Makefile tools/gba-payload-generator/include tools/gba-payload-generator/src \
+		tools/bps-patch-trim/Makefile tools/bps-patch-trim/src \
+		tools/make-file-container/Makefile tools/make-file-container/include tools/make-file-container/src \
+		$(FILE_CONTAINERS) -type f)
 
 TEXT_GENERATED_OUTPUTS := \
 	$(GENERATED_DIR)/translated_text.h \
@@ -238,7 +249,22 @@ generated_dir:
 
 generate_data: $(GENERATE_STAMP)
 
-$(GENERATE_STAMP): compress_lz10.sh | data to_compress generated_dir
+# Images that each language has its own copy of
+LANGUAGE_GRAPHICS := $(sort $(basename $(notdir $(wildcard graphics/languages/*/*.png))))
+
+# Only rewritten when BUILD_LANG or BUILD_TYPE changes. Those only reach the objects as -D flags,
+# which make can't see, so throw away the old objects, the ROM and the per-language grit output.
+$(BUILD_CONFIG): FORCE | $(BUILD)
+	@if [ "$$(cat $@ 2>/dev/null)" != "$(BUILD_LANG) $(BUILD_TYPE)" ]; then \
+		rm -f $(addprefix $(BUILD)/,$(OFILES_SOURCES) $(OFILES_GRAPHICS)) $(BUILD)/*.d $(TARGET).elf $(TARGET).gba \
+			$(foreach name,$(LANGUAGE_GRAPHICS),$(BUILD)/$(name).c $(BUILD)/$(name).h); \
+		echo "$(BUILD_LANG) $(BUILD_TYPE)" > $@; \
+	fi
+
+$(GENERATE_STAMP): $(GENERATE_INPUTS) $(BUILD_CONFIG) | data to_compress generated_dir
+	@# Everything in to_compress and data ends up in the ROM, so don't keep the last language's files
+	@rm -rf to_compress data
+	@mkdir -p to_compress data
 	@if [ "$(BUILD_XLSX)" != "remote" ]; then \
 		$(MAKE) --no-print-directory -f $(SRCDIR)/container.mk text_generated BUILD_LANG=$(BUILD_LANG) BUILD_TYPE=$(BUILD_TYPE) BUILD_XLSX=$(BUILD_XLSX); \
 	fi
@@ -274,7 +300,8 @@ $(GENERATE_STAMP): compress_lz10.sh | data to_compress generated_dir
 	@touch $@
 
 #---------------------------------------------------------------------------------
-$(BUILD_STAMP): $(GENERATE_STAMP) | $(BUILD)
+# Always run the inner make, it tracks the header dependencies itself
+$(BUILD_STAMP): $(GENERATE_STAMP) FORCE | $(BUILD)
 	@$(MAKE) -C PCCS \
 		CC="$(CC)" \
 		CXX="$(CXX)" \
@@ -282,11 +309,15 @@ $(BUILD_STAMP): $(GENERATE_STAMP) | $(BUILD)
 		CXXFLAGS="$(CXXFLAGS)" \
 		LDFLAGS="$(LDFLAGS)"
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/container.mk
-	@mkdir -p loader/data
-	@cp $(TARGET).gba loader/data/multiboot_rom.bin
-	@$(MAKE) -C loader
-	@cp loader/loader.gba $(LOADERNAME).gba
-	@touch $@
+	@if [ ! -e $@ ] || [ $(TARGET).gba -nt $@ ]; then \
+		mkdir -p loader/data && \
+		cp $(TARGET).gba loader/data/multiboot_rom.bin && \
+		$(MAKE) -C loader && \
+		cp loader/loader.gba $(LOADERNAME).gba && \
+		touch $@; \
+	fi
+
+FORCE:
 
 $(BUILD):
 	@mkdir -p $@
@@ -301,8 +332,7 @@ clean:
 	@$(MAKE) -C loader clean
 	@$(MAKE) -C PCCS clean
 	@rm -fr $(BUILD) $(TARGET).elf $(TARGET).gba $(LOADERNAME).gba data/ to_compress/
-	@rm -f text_helper/output.json
-	@rm -fr $(BUILD) $(TARGET).elf $(TARGET).gba data/ to_compress/
+	@rm -fr tools/text_helper/build
 	@rm -fr $(GENERATED_DIR)
 
 

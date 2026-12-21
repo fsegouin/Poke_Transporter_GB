@@ -6,6 +6,8 @@
 #include "translated_text.h"
 
 extern bool newPkmn; // This is stupid and dumb and stupid but we're storing it like this until this whole mess gets rewritten.
+// SELECT was held on TRANSFER POKéMON, so show the ROM hack list before the transfer
+extern bool rom_hack_list_requested;
 
 // Commands
 #define T_SCRIPT_START DIA_END + 0
@@ -27,8 +29,10 @@ extern bool newPkmn; // This is stupid and dumb and stupid but we're storing it 
 #define CMD_IS_A_VALID_PKMN DIA_END + 16
 #define CMD_CANCEL_LINK DIA_END + 17
 #define CMD_END_MISSINGNO DIA_END + 18
+#define CMD_ROM_HACK_ENTRY DIA_END + 19
+#define CMD_ROM_HACK_LIST DIA_END + 20
 
-#define CMD_SIZE 19
+#define CMD_SIZE 21
 #define CMDS_END DIA_END + CMD_SIZE
 
 // Conditionals

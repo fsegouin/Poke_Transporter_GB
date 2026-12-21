@@ -3,3 +3,4 @@ DEF SECONDARYPACKET = 0xCA00
 DEF PACKET_SEND = 0xC8D0
 DEF PACKET_RECEIVE = 0xC8DC
 DEF PACKET_SIZE = 0x0C
+DEF UNIVERSAL_EXCHANGE_BYTES = 0xC86F ; .callSerial_ExchangeBytes in universalPayloadGen2.asm, past the preamble write

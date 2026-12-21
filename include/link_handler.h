@@ -13,7 +13,9 @@ enum GameBoyROM
 {
     RED_JP_v0,
     RED_JP_v1,
+    RED_JP_SHIN,
     RED_EN,
+    RED_EN_SHIN,
     RED_FR,
     RED_IT,
     RED_DE,
@@ -21,7 +23,9 @@ enum GameBoyROM
     GREEN_JP_v0,
     GREEN_JP_v1,
     BLUE_JP,
+    BLUE_JP_SHIN,
     BLUE_EN,
+    BLUE_EN_SHIN,
     BLUE_FR,
     BLUE_IT,
     BLUE_DE,
@@ -55,6 +59,7 @@ enum GameBoyROM
     CRYSTAL_EN_v0,
     CRYSTAL_EN_v1,
     CRYSTAL_EN_vA,
+    CRYSTAL_EN_CC,
     CRYSTAL_FR,
     CRYSTAL_IT,
     CRYSTAL_DE,
@@ -68,7 +73,9 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
     {
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_R,    // RED_JP_v0
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_R11,  // RED_JP_v1
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_SHIN_R, // RED_JP_SHIN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_R,    // RED_EN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN,   // RED_EN_SHIN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_FR_R,    // RED_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_IT_R,    // RED_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_DE_R,    // RED_DE
@@ -76,7 +83,9 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_GR,   // GREEN_JP_v0
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_GR11, // GREEN_JP_v1
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_B,    // BLUE_JP
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_SHIN_B, // BLUE_JP_SHIN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_B,    // BLUE_EN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN,   // BLUE_EN_SHIN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_FR_B,    // BLUE_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_IT_B,    // BLUE_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_DE_B,    // BLUE_DE
@@ -110,6 +119,7 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_C,    // CRYSTAL_EN_v0
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_C11,  // CRYSTAL_EN_v1
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_CAU,  // CRYSTAL_EN_vA
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_CC,   // CRYSTAL_EN_CC
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_FR_C,    // CRYSTAL_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_IT_C,    // CRYSTAL_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_DE_C,    // CRYSTAL_DE
@@ -120,7 +130,9 @@ const Language GameBoyROMLanguages[] =
     {
         JAPANESE, // RED_JP_v0
         JAPANESE, // RED_JP_v1
+        ENGLISH,  // RED_JP_SHIN
         ENGLISH,  // RED_EN
+        ENGLISH,  // RED_EN_SHIN
         FRENCH,   // RED_FR
         ITALIAN,  // RED_IT
         GERMAN,   // RED_DE
@@ -128,7 +140,9 @@ const Language GameBoyROMLanguages[] =
         JAPANESE, // GREEN_JP_v0
         JAPANESE, // GREEN_JP_v1
         JAPANESE, // BLUE_JP
+        ENGLISH,  // BLUE_JP_SHIN
         ENGLISH,  // BLUE_EN
+        ENGLISH,  // BLUE_EN_SHIN
         FRENCH,   // BLUE_FR
         ITALIAN,  // BLUE_IT
         GERMAN,   // BLUE_DE
@@ -162,6 +176,7 @@ const Language GameBoyROMLanguages[] =
         ENGLISH,  // CRYSTAL_EN_v0
         ENGLISH,  // CRYSTAL_EN_v1
         ENGLISH,  // CRYSTAL_EN_vA
+        ENGLISH,  // CRYSTAL_EN_CC
         FRENCH,   // CRYSTAL_FR
         ITALIAN,  // CRYSTAL_IT
         GERMAN,   // CRYSTAL_DE
@@ -173,7 +188,9 @@ const Version GameBoyROMVersions[] =
     {
             RED,     // RED_JP_v0
             RED,     // RED_JP_v1
+            RED,     // RED_JP_SHIN
             RED,     // RED_EN
+            RED,     // RED_EN_SHIN
             RED,     // RED_FR
             RED,     // RED_IT
             RED,     // RED_DE
@@ -181,7 +198,9 @@ const Version GameBoyROMVersions[] =
             GREEN,   // GREEN_JP_v0
             GREEN,   // GREEN_JP_v1
             BLUE,    // BLUE_JP
+            BLUE,    // BLUE_JP_SHIN
             BLUE,    // BLUE_EN
+            BLUE,    // BLUE_EN_SHIN
             BLUE,    // BLUE_FR
             BLUE,    // BLUE_IT
             BLUE,    // BLUE_DE
@@ -215,6 +234,7 @@ const Version GameBoyROMVersions[] =
             CRYSTAL, // CRYSTAL_EN_v0
             CRYSTAL, // CRYSTAL_EN_v1
             CRYSTAL, // CRYSTAL_EN_vA
+            CRYSTAL, // CRYSTAL_EN_CC
             CRYSTAL, // CRYSTAL_FR
             CRYSTAL, // CRYSTAL_IT
             CRYSTAL, // CRYSTAL_DE
@@ -222,10 +242,12 @@ const Version GameBoyROMVersions[] =
 };
 
 // This table has the 3 checksums, followed by the enum value
-const u8 GameBoyROMChecksumTable[][4]{
+constexpr u8 GameBoyROMChecksumTable[][4]{
     {0x32, 0xA2, 0xC1, RED_JP_v0},
     {0x31, 0xB8, 0x66, RED_JP_v1},
+    {0xA0, 0x43, 0x19, RED_JP_SHIN},
     {0x20, 0x91, 0xE6, RED_EN},
+    {0xA0, 0xCA, 0x35, RED_EN_SHIN},
     {0x18, 0x7A, 0xFC, RED_FR},
     {0x18, 0x89, 0xD2, RED_IT},
     {0x18, 0x5C, 0xDC, RED_DE},
@@ -233,7 +255,9 @@ const u8 GameBoyROMChecksumTable[][4]{
     {0x9C, 0xDD, 0xD5, GREEN_JP_v0},
     {0x9B, 0xF5, 0x47, GREEN_JP_v1},
     {0xE5, 0xDC, 0x36, BLUE_JP},
+    {0x53, 0xED, 0xB1, BLUE_JP_SHIN},
     {0xD3, 0x9D, 0x0A, BLUE_EN},
+    {0x53, 0xDB, 0x45, BLUE_EN_SHIN},
     {0xCB, 0x56, 0xA4, BLUE_FR},
     {0xCB, 0x5E, 0x9C, BLUE_IT},
     {0xCB, 0x2E, 0xBC, BLUE_DE},
@@ -267,11 +291,46 @@ const u8 GameBoyROMChecksumTable[][4]{
     {0x27, 0x12, 0x9F, CRYSTAL_EN_v0},
     {0x26, 0x18, 0xD2, CRYSTAL_EN_v1},
     {0x17, 0xAF, 0x7C, CRYSTAL_EN_vA},
+    {0x27, 0xA6, 0x81, CRYSTAL_EN_CC},
     {0x26, 0xF2, 0xE2, CRYSTAL_FR},
     {0x23, 0xDB, 0xBA, CRYSTAL_IT},
     {0x28, 0x49, 0x82, CRYSTAL_DE},
     {0x19, 0x42, 0xF4, CRYSTAL_SP},
 };
+
+static_assert(sizeof(GameBoyROMPayloads) / sizeof(GameBoyROMPayloads[0]) == NO_GB_ROM);
+static_assert(sizeof(GameBoyROMLanguages) / sizeof(GameBoyROMLanguages[0]) == NO_GB_ROM);
+static_assert(sizeof(GameBoyROMVersions) / sizeof(GameBoyROMVersions[0]) == NO_GB_ROM);
+static_assert(sizeof(GameBoyROMChecksumTable) / sizeof(GameBoyROMChecksumTable[0]) == NO_GB_ROM);
+
+// loadCurrGameFromChecksum splits the generations by row index
+static_assert([] {
+    for (int i = 0; i < NO_GB_ROM; i++)
+    {
+        if (GameBoyROMChecksumTable[i][3] != i)
+            return false;
+    }
+    return true;
+}(), "GameBoyROMChecksumTable rows must follow the GameBoyROM order");
+
+// Hacks that have to be picked from the hidden list (SELECT + TRANSFER POKéMON).
+// Hacks the normal payloads already work on are found by their checksum instead.
+enum RomHack
+{
+    ROM_HACK_NONE, // Official games, and hacks that don't need picking
+    ROM_HACK_SHIN,
+
+    ROM_HACK_COUNT,
+};
+
+// Gen 1 universal payload for each RomHack. Nothing the Game Boy sends before this tells a
+// hack apart from the official games, so the player has to pick it.
+const GB_PayloadsFiles RomHackGen1UniversalPayloads[] =
+    {
+        GB_PayloadsFiles::UNIVERSALPAYLOADGEN1,      // ROM_HACK_NONE
+        GB_PayloadsFiles::UNIVERSALPAYLOADGEN1_SHIN, // ROM_HACK_SHIN
+};
+static_assert(sizeof(RomHackGen1UniversalPayloads) / sizeof(RomHackGen1UniversalPayloads[0]) == ROM_HACK_COUNT);
 
 enum LinkState
 {
@@ -342,6 +401,22 @@ enum PayloadCommand
 #define INP_DELAY_FROM_OUTP 3
 #define TOTAL_PACKET_LENGTH (OUTP_LENGTH + INP_DELAY_FROM_OUTP)
 
+// Sent instead of a specific payload when the checksum isn't in the table, so the Game Boy
+// restarts without touching the save. Neither universal payload's 0xFF reset can be used: on
+// Gen 1 the party names overwrite the code after it, and on Gen 2 it pops the payload address
+// instead of the Gold/Silver flag. So both get code that runs like a specific payload.
+// Gen 1: ldh a, [$FE]; and a; jr z, .jump; ld a, $11; .jump: jp $0100
+// A = $11 when hGBC is set keeps Yellow and Shin in colour.
+// Gen 2: pop hl; pop af; ldh a, [hCGB_GS]; jr z, .jump; ldh a, [hCGB_C]; .jump: add a, $10; rst $00
+// pop hl drops the payload address the universal payload leaves on the stack and pop af gets its
+// Gold/Silver flag, so A = [hCGB] + $10 restarts in colour when hCGB is set.
+#define UNTESTED_VERSION_REPLY_GEN1 {0xF0, 0xFE, 0xA7, 0x28, 0x02, 0x3E, 0x11, 0xC3, 0x00, 0x01}
+#define UNTESTED_VERSION_REPLY_GEN2 {0xE1, 0xF1, 0xF0, 0xE8, 0x28, 0x02, 0xF0, 0xE6, 0xC6, 0x10, 0xC7}
+
+// How long to wait for the checksum packet after the stage 1 stream. Every supported game sends
+// it within 2.5 seconds in the emulator, the rest is room for Yellow's A press and real hardware.
+#define CHECKSUM_WAIT_SECONDS 30
+
 struct LinkPacket
 {
     bool inUse = false;
@@ -386,9 +461,11 @@ public:
     int subStateCounter = 0;    // The counter for the total number of bytes sent in this substate
 
     int gen = 0;                      // The generation we are trading with
+    RomHack romHack = ROM_HACK_NONE;  // The ROM hack picked from the hidden list
     Language lang = LANGUAGE_UNKNOWN; // The language we are trading with
     Version vers = VERSION_UNKNOWN;   // The version we are trading with
-    GameBoyROM currROM = NO_GB_ROM;   // The GameBoy ROM we're communicating with
+    GameBoyROM currROM = NO_GB_ROM;   // The GameBoy ROM we're communicating with (NO_GB_ROM until the checksum, GB_ROM_ERROR if it's not in the table)
+    int checksumWaitTransfers = 0;    // Transfers spent waiting for the checksum
     const GB_ROM *pccsROMptr = nullptr;     // A pointer to the ROM data for the game we're communicating with
     byte boxNum = 0;                    // The current box the user has selected
 
@@ -449,6 +526,7 @@ private:
     void loadPayload(GB_PayloadsFiles payload);
     void loadPayloadByROM(GameBoyROM rom);
     void loadCurrGameFromChecksum();
+    void loadUntestedVersionReply();
     bool allPacketsProcessed();
     bool processPacket();
     void consumePacket();

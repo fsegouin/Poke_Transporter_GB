@@ -25,3 +25,10 @@ options.json
 loader/data/
 tools/gba-payload-generator/gba-payload-generator
 tools/bps-patch-trim/bps-patch-trim
+*.gb
+*.gbc
+*.ram
+*.rtc
+*.state
+.DS_Store
+__pycache__/
