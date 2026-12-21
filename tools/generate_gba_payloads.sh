@@ -65,6 +65,8 @@ set -e
 
 mkdir -p $RAW_PAYLOAD_DIR
 mkdir -p $BPS_PATCH_DIR
+# Patches left from an earlier build would be skipped below and ship stale
+rm -f "$BPS_PATCH_DIR"/*_"${LANG}"_*.bps
 tools/gba-payload-generator/gba-payload-generator $RSEFRLG_BIN_PATH $LANG $RAW_PAYLOAD_DIR
 
 # first copy our absolute base payload to to_compress
@@ -136,12 +138,16 @@ done
 # Note: we use a 4096 byte chunk size in order to maximize compression. (this way all patches fit in a single chunk)
 # The other function peers (for instance for text insertion) in mystery_gift_injector.cpp are also
 # using a 4096 byte IWRAM buffer, so it shouldn't be a problem.
-if [ ! -f "$BPS_PATCH_DIR/script_patches.containerdef" ]; then
-    echo "@chunkSize=4096" >> $BPS_PATCH_DIR/script_patches.containerdef
-fi
-if [ ! -f "$BPS_PATCH_DIR/section30_patches.containerdef" ]; then
-    echo "@chunkSize=4096" >> $BPS_PATCH_DIR/section30_patches.containerdef
-fi
+# Drop this language's entries from an earlier build first, or a rebuild without clean lists every patch twice.
+for containerdef in "$BPS_PATCH_DIR/script_patches.containerdef" "$BPS_PATCH_DIR/section30_patches.containerdef"
+do
+	if [ -f "$containerdef" ]; then
+		grep -v "_${LANG}_[0-9]" "$containerdef" > "$containerdef.tmp"
+		mv "$containerdef.tmp" "$containerdef"
+	else
+		echo "@chunkSize=4096" > "$containerdef"
+	fi
+done
 
 for i in "${games[@]}"
 do

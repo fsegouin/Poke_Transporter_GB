@@ -22,6 +22,9 @@ tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_fr_y.bi
 tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_it_y.bin
 tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_de_y.bin
 tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_sp_y.bin
+tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_en_shin.bin
+tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_jp_shin_r.bin
+tools/gb-payload-generator/build/specificPayloadGen1/specificPayloadGen1_jp_shin_b.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_jp_g.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_jp_g11.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_en_g.bin
@@ -42,9 +45,11 @@ tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_jp_c.bi
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_en_c.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_en_c11.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_en_cAU.bin
+tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_en_cc.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_fr_c.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_it_c.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_de_c.bin
 tools/gb-payload-generator/build/specificPayloadGen2/specificPayloadGen2_sp_c.bin
 tools/gb-payload-generator/build/universalPayloadGen1/universalPayloadGen1.bin
+tools/gb-payload-generator/build/universalPayloadGen1/universalPayloadGen1_shin.bin
 tools/gb-payload-generator/build/universalPayloadGen2/universalPayloadGen2.bin

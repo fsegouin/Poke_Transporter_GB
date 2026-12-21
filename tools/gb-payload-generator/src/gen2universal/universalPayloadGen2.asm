@@ -32,11 +32,16 @@ PartyData:
 	db 1 ; mask the next character for the Korean version
 	db '<LINE>' ; reset write location to a consistent offset
 	ds 171, '<NEXT>'
-	ds 34, 'A'
-	dw SerialPatchListPayload + 0x100 ; stack smash for Crystal
-	db '<NEXT>'
-	ds 10, 'A'
-	dw SerialPatchListPayload ; stack smash for non-KOR Gold/Silver
+	ds 32, 'A'
+	; The return address is at an odd address that moves with the caller frames, so cover a range.
+	; This lands at 0xDFxx on Gold/Silver and at 0xE0xx (echo of the 0xC0xx stack) on Crystal.
+	rept 9
+	dw SerialPatchListPayload + 0x100 ; Crystal stack smash, odd C0B9..C0C9
+	endr
+	dw SerialPatchListPayload ; Gold/Silver stack smash at 0xDFCB (so Crystal can't use 0xC0CB)
+	rept 17
+	dw SerialPatchListPayload + 0x100 ; Crystal stack smash, odd C0CD..C0ED
+	endr
 	db 1 ; mask the next character for the Korean version
 	db '@' ; stop text printing and return to overwritten pointer on non-KOR Gold/Silver/Crystal
 	db '<KOR_LINE>'
@@ -82,7 +87,7 @@ SerialPatchListPayload: ; on GS: this gets loaded in 0xC5D0. On C: this gets loa
 	jr nz, .clearScreenLoop
 	ld bc, wMusicFadeID - wSerialPartyMonsPatchList
 	add hl, bc ; if GS: hl = 0xC1A9. If C: hl = 0xC2A9.
-	xor a
+	ldh [rAUDTERM], a ; a is 0 after the loop. Mutes the note CC leaves playing, the fade is already done on GS/C
 	ld [hld], a
 	ld [hld], a
 	inc a ; prepare a for Bankswitch. Technically not needed on legit carts, but better to not rely on MBC quirks
@@ -93,7 +98,7 @@ SerialPatchListPayload: ; on GS: this gets loaded in 0xC5D0. On C: this gets loa
 	ld bc, .end - .fetchPC ; both .end and .fetchPC share the same misalignment, if any
 	add hl, bc ; hl now points to the first byte of SerialPatchListAligned.
 	ld de, SerialPatchListAligned ; 0xC800
-	ld bc, SerialPatchListAligned.end - SerialPatchListAligned
+	ld c, SerialPatchListAligned.end - SerialPatchListAligned ; B is still 0 from ld bc, .end - .fetchPC above
 	push de
 .alignPayload ; copy remainder of payload to 0xC800, then jump towards it.
 	ld a, [hli]
@@ -113,20 +118,29 @@ SerialPatchListAligned:
 	ld a, [hli]
 	ld h, [hl]
 	ld l, a
+	ld a, [GLOBAL_CHECKSUM] ; doesn't touch the flags. Used below to spot Crystal Clear
 	ld c, SerialOffset_GS ; if we're on GS, there is a 0x66 byte offset between Serial and Serial_ExchangeBytes.
 	jr z, .done
 	ld c, SerialOffset_C ; if we're on C, the offset is 0x70 bytes instead.
+	; no other supported Crystal has 0xA6 as its checksum high byte
+	cp HIGH(CRYSTAL_CLEAR_CHECKSUM)
+	jr nz, .done
+	ld c, SerialOffset_CC ; Crystal Clear moves Serial_ExchangeBytes, so the offset is 0x67 bytes instead.
 .done
 	add hl, bc
-	call .patchPointer
+	ld b, a
+	ld de, .callPatchedPointer + 1
+	ld a, l
+	ld [de], a
+	inc de
+	ld a, h
+	ld [de], a
 .sendChecksum
-	ld hl, 0x14E ; locate cartridge checksum
-	ld a, [hli]
-	ld b, [hl]
 	ld hl, PACKET_SEND + 1 ; prepare to send cartridge checksum (0xC6D2)
+	ld a, b
 	ld [hli], a
-	ld [hl], b
-	inc hl
+	ld a, [GLOBAL_CHECKSUM+1]
+	ld [hli], a
 	add a, b
 	res 7, a
 	ld [hl], a	; place checksum
@@ -160,7 +174,7 @@ SerialPatchListAligned:
 	inc e ; exit if de is back to 0xC900
 	ld a, [hli]
 	jr nz, .alignPayload
-	ld a, [de] ; check first non-preamble byte of payload. If 00, resend checksum (incorrect calculated checksum). If FF, an error has occured (correct calculated checksum, but the cartridge checksum is not recognized), so safely reset instead. If any other values, jump to new payload!
+	ld a, [de] ; check first non-preamble byte of payload. If 00, resend checksum (B is 0 by then, so the resent first checksum byte is 00). If FF, reset (PTGB doesn't send it: the pop af below gets the pushed de, not the Gold/Silver flag, so Gold/Silver would read hCGB_C). If any other values, jump to new payload!
 	and a, a
 	jr z, .sendChecksum
 	push de
@@ -175,21 +189,9 @@ SerialPatchListAligned:
 .notCrystal
 	add a, BOOTUP_A_CGB - 1
 	rst NULL
-.patchPointer ; searches for specific opcodes from a certain offset and places the resulting pointer at a specific location
-; b = first opcode to search for
-; c = second opcode to search for
-; de = address to write pointer to
-; hl = offset to start searching from
-; return destination pointer in hl, made to minimize amount of M-cycles taken
-	ld de, .callPatchedPointer + 1
-	ld a, l
-	ld [de], a
-	inc de
-	ld a, h
-	ld [de], a
-	ret
 .callSerial_ExchangeBytes
 	ld [hl], SERIAL_PREAMBLE_BYTE
+	ASSERT @ == UNIVERSAL_EXCHANGE_BYTES ; the specific payload calls this to skip the preamble write
 	ld b, 0
 	ld a, IE_SERIAL
 	ldh [rIE], a

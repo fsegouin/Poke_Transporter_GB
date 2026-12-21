@@ -142,7 +142,7 @@ MenuInputHandleState vertical_menu::handle_input()
     bool viewport_changed = false;
 
     // If no items or not focused, there's nothing to handle.
-    if (items_.size() <= 1 || !is_focused_)
+    if (items_.size() == 0 || !is_focused_)
     {
         return MenuInputHandleState::NOT_HANDLED;
     }
@@ -196,8 +196,9 @@ MenuInputHandleState vertical_menu::handle_input()
             // currently the first item was selected, so do wrap around to the end.
             const unsigned num_visible_items = get_num_visible_items(settings_.height, settings_.margin_top, settings_.margin_bottom, settings_.item_height);
             const unsigned max_index = items_.size() - 1;
-            
-            viewport_start_index_ = (max_index - num_visible_items) + 1;
+
+            // Last page, or the top if the whole list fits
+            viewport_start_index_ = (items_.size() > num_visible_items) ? (items_.size() - num_visible_items) : 0;
             focused_index_ = max_index;
             viewport_changed = true;
         }

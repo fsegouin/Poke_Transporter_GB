@@ -14,10 +14,13 @@
 #include "text_engine.h"
 #include "text_tables.h"
 #include "translated_text.h"
+#include "vertical_menu.h"
+#include "vertical_menu_cursor_handler.h"
 #include "dbg/debug_mode.h"
 #include <tonc.h>
 
 bool newPkmn = false;
+bool rom_hack_list_requested = false;
 PokeBox box;
 
 Select_Menu langs(false, LANG_MENU, 18, 0);
@@ -58,12 +61,16 @@ Box_Menu box_viewer;
 //
 // Initiate the transfer and check for errors
 // PTGB_DIA_LETS_START
+// CMD_ROM_HACK_ENTRY
+// PTGB_DIA_WHICH_ROM_HACK
+// CMD_ROM_HACK_LIST
 // PTGB_DIA_START
 // CMD_START_LINK
+// COND_ERROR_UNKNOWN_GB_GAME
+// PTGB_DIA_UNTESTED_VERSION
+// PTGB_DIA_NO_ANSWER
 // COND_ERROR_TIMEOUT_ONE
 // PTGB_DIA_ERROR_TIME_ONE
-// COND_ERROR_UNKNOWN_GB_GAME
-// PTGB_DIA_ERROR_TIME_TWO
 // COND_ERROR_COM_ENDED
 // PTGB_DIA_ERROR_COM_ENDED
 // COND_ERROR_COLOSSEUM
@@ -121,7 +128,8 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
     // PTGB_DIA_MG_RS
     {.text_entry_index = PTGB_DIA_MG_RS, .next_if_true = CMD_END_SCRIPT},
     // PTGB_DIA_LETS_START
-    {.text_entry_index = PTGB_DIA_LETS_START, .next_if_true = PTGB_DIA_START},
+    {.text_entry_index = PTGB_DIA_LETS_START,
+        .next_if_true = CMD_ROM_HACK_ENTRY},
     // PTGB_DIA_START
     {.text_entry_index = PTGB_DIA_START, .next_if_true = CMD_START_LINK},
     // PTGB_DIA_TRANS_GOOD
@@ -181,19 +189,19 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
         .next_if_true = PTGB_DIA_IN_BOX},
     // PTGB_DIA_ERROR_COLOSSEUM
     {.text_entry_index = PTGB_DIA_ERROR_COLOSSEUM,
-        .next_if_true = PTGB_DIA_START},
+        .next_if_true = CMD_ROM_HACK_ENTRY},
     // PTGB_DIA_ERROR_COM_ENDED
     {.text_entry_index = PTGB_DIA_ERROR_COM_ENDED,
-        .next_if_true = PTGB_DIA_START},
+        .next_if_true = CMD_ROM_HACK_ENTRY},
     // PTGB_DIA_ERROR_DISCONNECT
     {.text_entry_index = PTGB_DIA_ERROR_DISCONNECT,
-        .next_if_true = PTGB_DIA_START},
+        .next_if_true = CMD_ROM_HACK_ENTRY},
     // PTGB_DIA_ERROR_TIME_ONE
     {.text_entry_index = PTGB_DIA_ERROR_TIME_ONE,
-        .next_if_true = PTGB_DIA_START},
-    // PTGB_DIA_ERROR_TIME_TWO
-    {.text_entry_index = PTGB_DIA_ERROR_TIME_TWO,
-        .next_if_true = PTGB_DIA_START},
+        .next_if_true = CMD_ROM_HACK_ENTRY},
+    // PTGB_DIA_UNTESTED_VERSION (no soft reset, the Game Boy is already restarting)
+    {.text_entry_index = PTGB_DIA_UNTESTED_VERSION,
+        .next_if_true = CMD_BACK_TO_MENU},
     // PTGB_DIA_WHAT_LANG_EVENT
     {.text_entry_index = PTGB_DIA_WHAT_LANG_EVENT,
         .next_if_true = CMD_LANG_MENU},
@@ -208,7 +216,13 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
         .next_if_true = CMD_END_SCRIPT},
     // PTGB_DIA_ERROR_TIME_CAPSULE
     {.text_entry_index = PTGB_DIA_ERROR_TIME_CAPSULE,
-        .next_if_true = PTGB_DIA_START},
+        .next_if_true = CMD_ROM_HACK_ENTRY},
+    // PTGB_DIA_WHICH_ROM_HACK
+    {.text_entry_index = PTGB_DIA_WHICH_ROM_HACK,
+        .next_if_true = CMD_ROM_HACK_LIST},
+    // PTGB_DIA_NO_ANSWER (no soft reset, the Game Boy isn't running a payload)
+    {.text_entry_index = PTGB_DIA_NO_ANSWER,
+        .next_if_true = CMD_BACK_TO_MENU},
     // T_SCRIPT_START
     {.conditional_index = CMD_SHOW_PROF,
         .next_if_true = COND_TUTORIAL_COMPLETE},
@@ -216,7 +230,8 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
     {.conditional_index = CMD_SHOW_PROF, .next_if_true = PTGB_DIA_LETS_START},
     // CMD_START_LINK
     {.conditional_index = CMD_START_LINK,
-        .next_if_true = COND_ERROR_TIMEOUT_ONE},
+        .next_if_true = COND_ERROR_TIMEOUT_ONE,
+        .next_if_false = COND_ERROR_UNKNOWN_GB_GAME},
     // CMD_IMPORT_POKEMON
     {.conditional_index = CMD_IMPORT_POKEMON,
         .next_if_true = CMD_CONTINUE_LINK},
@@ -266,9 +281,17 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
     // CMD_END_MISSINGNO
     {.conditional_index = CMD_END_MISSINGNO,
         .next_if_true = PTGB_DIA_TRANS_GOOD},
+    // CMD_ROM_HACK_ENTRY
+    {.conditional_index = CMD_ROM_HACK_ENTRY,
+        .next_if_true = PTGB_DIA_WHICH_ROM_HACK,
+        .next_if_false = PTGB_DIA_START},
+    // CMD_ROM_HACK_LIST
+    {.conditional_index = CMD_ROM_HACK_LIST,
+        .next_if_true = PTGB_DIA_START,
+        .next_if_false = PTGB_DIA_START},
     // COND_ERROR_TIMEOUT_ONE
     {.conditional_index = COND_ERROR_TIMEOUT_ONE,
-        .next_if_true = COND_ERROR_UNKNOWN_GB_GAME,
+        .next_if_true = COND_ERROR_COM_ENDED,
         .next_if_false = PTGB_DIA_ERROR_TIME_ONE},
     // COND_ERROR_DISCONNECT
     {.conditional_index = COND_ERROR_DISCONNECT,
@@ -280,8 +303,8 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
         .next_if_false = PTGB_DIA_ERROR_COM_ENDED},
     // COND_ERROR_UNKNOWN_GB_GAME
     {.conditional_index = COND_ERROR_UNKNOWN_GB_GAME,
-        .next_if_true = COND_ERROR_COM_ENDED,
-        .next_if_false = PTGB_DIA_ERROR_TIME_TWO},
+        .next_if_true = PTGB_DIA_NO_ANSWER,
+        .next_if_false = PTGB_DIA_UNTESTED_VERSION},
     // COND_ERROR_COLOSSEUM
     {.conditional_index = COND_ERROR_COLOSSEUM,
         .next_if_true = COND_ERROR_TIME_CAPSULE,
@@ -422,7 +445,7 @@ const script_obj_params event_script_params[SCRIPT_SIZE] = {
     {}, // PTGB_DIA_ERROR_COM_ENDED
     {}, // PTGB_DIA_ERROR_DISCONNECT
     {}, // PTGB_DIA_ERROR_TIME_ONE
-    {}, // PTGB_DIA_ERROR_TIME_TWO
+    {}, // PTGB_DIA_UNTESTED_VERSION
     // PTGB_DIA_WHAT_LANG_EVENT
     {.text_entry_index = PTGB_DIA_WHAT_LANG_EVENT,
         .next_if_true = CMD_LANG_MENU},
@@ -436,6 +459,8 @@ const script_obj_params event_script_params[SCRIPT_SIZE] = {
     {.text_entry_index = PTGB_DIA_J_DEX_NOT_FULL,
         .next_if_true = CMD_END_SCRIPT},
     {}, // PTGB_DIA_ERROR_TIME_CAPSULE
+    {}, // PTGB_DIA_WHICH_ROM_HACK
+    {}, // PTGB_DIA_NO_ANSWER
     {}, // T_SCRIPT_START
     // E_SCRIPT_START
     {.conditional_index = CMD_SHOW_PROF, .next_if_true = PTGB_DIA_ASK_QUEST},
@@ -466,6 +491,8 @@ const script_obj_params event_script_params[SCRIPT_SIZE] = {
     {}, // CMD_IS_A_VALID_PKMN
     {}, // CMD_CANCEL_LINK
     {}, // CMD_END_MISSINGNO
+    {}, // CMD_ROM_HACK_ENTRY
+    {}, // CMD_ROM_HACK_LIST
     {}, // COND_ERROR_TIMEOUT_ONE
     {}, // COND_ERROR_DISCONNECT
     {}, // COND_ERROR_COM_ENDED
@@ -519,6 +546,62 @@ static void __attribute__((noinline)) convertPokeBox()
     PokemonTables tables;
     newPkmn = false;
     box.convertAll(&tables);
+}
+
+// The hidden ROM hack list
+static const struct
+{
+    u8 label;
+    RomHack hack;
+} rom_hack_options[] = {
+    {GENERAL_option_shin, ROM_HACK_SHIN},
+};
+
+// Returns false if the player backs out with B
+static bool rom_hack_list_main()
+{
+    const unsigned num_options = sizeof(rom_hack_options) / sizeof(rom_hack_options[0]);
+    const unsigned margin = 8;
+    const unsigned item_height = 16;
+    const unsigned text_margin_left = 16; // leaves room for the cursor
+
+    vertical_menu_cursor_handler cursor_handler(8, 3);
+    vertical_menu menu(vertical_menu_settings{
+        .x = 32,
+        .y = 56,
+        .width = 176,
+        .height = (margin * 2) + (num_options * item_height),
+        .margin_top = margin,
+        .margin_bottom = margin,
+        .initial_focus_index = 0,
+        .item_height = item_height,
+        .text_table_index = GENERAL_INDEX,
+        .allow_cancel = true,
+        .should_delete_item_widgets_on_destruct = true,
+        .should_hide_state_changed_handler_on_not_focused = false});
+
+    menu.set_state_changed_handler(&cursor_handler);
+    for (unsigned i = 0; i < num_options; i++)
+    {
+        menu.add_item_widget(new simple_item_renderer(simple_item_widget_data{
+            .text = {
+                .text_table_index = rom_hack_options[i].label,
+                .margin_left = text_margin_left,
+                .margin_top = 0},
+            .value = i,
+            .on_execute_callback = nullptr}));
+    }
+
+    menu.show();
+    const unsigned choice = menu.run();
+    menu.hide();
+
+    if (choice >= num_options)
+    {
+        return false;
+    }
+    globalLinkCable.romHack = rom_hack_options[choice].hack;
+    return true;
 }
 
 bool run_conditional(int index)
@@ -693,6 +776,24 @@ bool run_conditional(int index)
             }
             globalLinkCable.handleCartIO(); // Does this need to be here?
 
+            if (globalLinkCable.currROM == GB_ROM_ERROR ||
+                (globalLinkCable.currROM == NO_GB_ROM &&
+                    globalLinkCable.lastError == NO_ERROR))
+            {
+                // No game to read: it isn't in the table (and is restarting),
+                // or it never sent a checksum.
+                obj_hide(gba_cart);
+                obj_hide(cart_shell);
+                obj_hide(cart_label);
+                obj_hide(gba_flag);
+                tte_erase_rect(0, 0, H_MAX, V_MAX);
+                link_animation_state(state_off);
+                oam_copy(oam_mem, obj_buffer, num_sprites);
+                reload_textbox_background();
+                load_flex_background(FBG_Fennel, 2);
+                return false;
+            }
+
             // Nothing to read from the GB if the link failed
             if (globalLinkCable.lastError == NO_ERROR)
             {
@@ -851,6 +952,19 @@ bool run_conditional(int index)
             set_missingno(false);
         }
         return true;
+
+    case CMD_ROM_HACK_ENTRY:
+    {
+        // SELECT on TRANSFER POKéMON, or when closing the previous message, opens the
+        // ROM hack list. The pick only lasts for this attempt.
+        const bool open_list = rom_hack_list_requested || key_is_down(KEY_SELECT);
+        rom_hack_list_requested = false;
+        globalLinkCable.romHack = ROM_HACK_NONE;
+        return open_list;
+    }
+
+    case CMD_ROM_HACK_LIST:
+        return rom_hack_list_main();
 
     default:
         tte_set_pos(0, 0);

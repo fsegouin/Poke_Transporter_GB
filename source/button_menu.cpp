@@ -170,4 +170,5 @@ void Button_Menu::set_bottom_row_offset(int nBottom_offset)
 void Button_Menu::clear_vector()
 {
     button_vector.clear();
+    return_values.clear();
 }

@@ -42,6 +42,8 @@ LinkSPI *linkSPI = &linkSPIInstance;
 #define DISCOVERY_LINK_TIMER_MIN 4
 #define DISCOVERY_TIMER_PHASE_MASK 0x0F // This mask is used to add up to 15 'ticks' to our clock delay
 #define DISCOVERY_RESPONSE_TIMEOUT 180 // Once we have a response from the GB, this is how many transfers we wait before going back and reinitalizing
+// The timer runs at 0x4000 ticks a second, with one transfer every STANDARD_LINK_TIMER ticks
+#define CHECKSUM_WAIT_TRANSFERS (CHECKSUM_WAIT_SECONDS * (0x4000 / STANDARD_LINK_TIMER))
 
 #define DISCONNECT_BYTE_LIMIT 1024 // How many 0xFF or 0x00 bytes in a row we accept from the payload before treating the GB as disconnected (about 4 seconds)
 
@@ -154,6 +156,8 @@ void LinkConnection::setup(const u16 *debug_charset)
   writeBufferOffset = 0;
   pccsROMptr = nullptr;
   dataOutBufferCurrIndex = 0;
+  currROM = NO_GB_ROM;
+  checksumWaitTransfers = 0;
 
   linkSPI->activate(LinkSPI::Mode::MASTER_256KBPS);
   linkSPI->setWaitModeActive(false);
@@ -191,17 +195,8 @@ void LinkConnection::setup(const u16 *debug_charset)
 void LinkConnection::loadPayload(GB_PayloadsFiles payload)
 {
   u32 fileSize;
-  u8 decompressionBuffer[0x1000];
-  const u8 *chunkList[] = {
-      (const u8 *)GB_Payloads_chunk0_lz10_bin,
-      (const u8 *)GB_Payloads_chunk1_lz10_bin,
-      (const u8 *)GB_Payloads_chunk2_lz10_bin,
-      (const u8 *)GB_Payloads_chunk3_lz10_bin,
-      (const u8 *)GB_Payloads_chunk4_lz10_bin,
-      (const u8 *)GB_Payloads_chunk5_lz10_bin,
-      (const u8 *)GB_Payloads_chunk6_lz10_bin,
-  };
-  FileContainerReader reader(chunkList, 7);
+  u8 decompressionBuffer[DEFAULT_CHUNK_SIZE];
+  FileContainerReader reader(GB_Payloads_chunk_list, sizeof(GB_Payloads_chunk_list) / sizeof(GB_Payloads_chunk_list[0]));
   const u32 fileIndex = (u32)payload;
 
   reader.init(decompressionBuffer, sizeof(decompressionBuffer));
@@ -250,11 +245,12 @@ void LinkConnection::loadPayloadByROM(GameBoyROM rom)
   pccsROMptr = &gb_rom_values_buffer[vers];
 }
 
+// Sets currROM to NO_GB_ROM if the packet got damaged, or GB_ROM_ERROR if the game isn't in the table
 void LinkConnection::loadCurrGameFromChecksum()
 {
   if (((dataOutBuffer[0] + dataOutBuffer[1]) & 0x7F) != dataOutBuffer[2])
   {
-    currROM = GB_ROM_ERROR;
+    currROM = NO_GB_ROM;
     return;
   };
 
@@ -277,6 +273,22 @@ void LinkConnection::loadCurrGameFromChecksum()
   }
   currROM = GB_ROM_ERROR;
   return;
+}
+
+// Framed like a specific payload: 0xFD, then the reply padded with zeros
+void LinkConnection::loadUntestedVersionReply()
+{
+  static const byte gen1Reply[] = UNTESTED_VERSION_REPLY_GEN1;
+  static const byte gen2Reply[] = UNTESTED_VERSION_REPLY_GEN2;
+  const byte *reply = (gen == 1) ? gen1Reply : gen2Reply;
+  const int replySize = (gen == 1) ? sizeof(gen1Reply) : sizeof(gen2Reply);
+
+  payloadBuffer[0] = 0xFD;
+  for (int i = 1; i < 256; i++)
+  {
+    payloadBuffer[i] = (i <= replySize) ? reply[i - 1] : 0x00;
+  }
+  curr_payload_size = 256;
 }
 
 void LinkConnection::exchangeBytes()
@@ -552,7 +564,7 @@ void LinkConnection::handleStateLogic()
       if (inData == 0xD0)
       {
         gen = 1;
-        loadPayload(GB_PayloadsFiles::UNIVERSALPAYLOADGEN1);
+        loadPayload(RomHackGen1UniversalPayloads[romHack]);
         nextOutData = 0xD4;
       }
       else if (inData == 0x61)
@@ -657,7 +669,12 @@ void LinkConnection::handleStateLogic()
     break;
 
   case WAIT_FOR_CHECKSUM_PAYLOAD:
-    if (inData == 0xFD)
+    if (++checksumWaitTransfers >= CHECKSUM_WAIT_TRANSFERS)
+    {
+      // Stage 1 never ran, most likely a ROM hack that wasn't picked from the list
+      exitState = END;
+    }
+    else if (inData == 0xFD)
     {
       exitState = GET_CHECKSUM;
     }
@@ -665,7 +682,11 @@ void LinkConnection::handleStateLogic()
     break;
 
   case GET_CHECKSUM:
-    if (inData != 0xFD)
+    if (++checksumWaitTransfers >= CHECKSUM_WAIT_TRANSFERS)
+    {
+      exitState = END;
+    }
+    else if (inData != 0xFD)
     {
       dataOutBuffer[dataOutBufferCurrIndex % DATA_OUT_BUFFER_SIZE] = inData;
       dataOutBufferCurrIndex++;
@@ -674,15 +695,23 @@ void LinkConnection::handleStateLogic()
     else if (inData == 0xFD && dataOutBufferCurrIndex > 0)
     {
       loadCurrGameFromChecksum();
-      if (currROM == GB_ROM_ERROR)
+      if (currROM == NO_GB_ROM)
       {
-        // Add in an error message thrown here once we, ya know, rewrite the text engine to make that possible
+        // Damaged on the cable. The Gen 2 universal payload's resend starts with 0x00 instead of
+        // the checksum, so don't bother asking for it again.
         exitState = END;
-        lastError = UNKNOWN_GB_GAME;
       }
       else
       {
-        loadPayloadByROM(currROM);
+        if (currROM == GB_ROM_ERROR)
+        {
+          loadUntestedVersionReply();
+          lastError = UNKNOWN_GB_GAME;
+        }
+        else
+        {
+          loadPayloadByROM(currROM);
+        }
         exitState = SEND_SPECIFIC_PAYLOAD;
       }
     }
@@ -695,7 +724,8 @@ void LinkConnection::handleStateLogic()
   case SEND_SPECIFIC_PAYLOAD:
     if (subStateCounter >= 255) // The 255 comes from the Universal Payload
     {
-      exitState = SEND_FIRST_PACKET;
+      // The Game Boy restarts after the untested version reply
+      exitState = (currROM == GB_ROM_ERROR) ? END : SEND_FIRST_PACKET;
     }
     if (subStateCounter < curr_payload_size)
     {

@@ -31,3 +31,5 @@ DEF PATCHLIST = 0xC8
 
 DEF SerialOffset_GS = 0x66
 DEF SerialOffset_C = 0x70
+DEF SerialOffset_CC = 0x67
+DEF CRYSTAL_CLEAR_CHECKSUM = 0xA681

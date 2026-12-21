@@ -1,5 +1,4 @@
 import pandas as pd
-import os
 from enum import Enum
 import json
 import requests
@@ -108,6 +107,8 @@ TRANSLATED_H_PATH = GEN_DIR / "translated_text.h"
 TRANSLATED_CPP_PATH = GEN_DIR / "translated_text.cpp"
 FONTS_H_PATH = GEN_DIR / "fonts.h"
 OUTPUT_JSON_PATH = BUILD_DIR / "output.json"
+# Records the language the text artifacts were last generated for.
+TEXT_LANG_PATH = BUILD_DIR / "text_lang"
 THIS_SCRIPT_PATH = BASE_DIR / "main.py"
 
 XLSX_URL = 'https://docs.google.com/spreadsheets/d/14LLs5lLqWasFcssBmJdGXjjYxARAJBa_QUOUhXZt4v8/export?format=xlsx'
@@ -906,52 +907,6 @@ def write_text_file_container(filename, dictionary, lang, section, context=None)
         defFile.close()
 
 
-def write_text_bin_file(filename, dictionary, lang, section, context=None):
-    MAX_BIN_SIZES = {
-        "PTGB": 6144,
-        "RSEFRLG": 3444,
-        "GB": 9999,
-        "GENERAL": 2048,
-        "CREDITS": 2048,
-        "TUTORIAL": 2048,
-        "PKMN_NAMES": 3072,
-    }
-
-    Path(filename).parent.mkdir(parents=True, exist_ok=True)
-    with open(filename, 'wb') as binFile:
-        # Let the first byte indicate the number of entries
-        dict_size = len(dictionary)
-        # We need to store 2 bytes instead of one, because not aligning the data to 16 bits will cause corruption on the gba.
-        binFile.write(bytes([dict_size & 0xFF, (dict_size >> 8) & 0xFF]))
-        # After this initial byte, we will read the offset (16 bit) of each line (relative to the last index byte)
-        index = bytearray(len(dictionary) * 2)
-        # bindata will contain the binary data of each entry
-        bindata = bytearray()
-        current_offset = 0
-
-        num = 0
-        # Append every line's binary data to bindata
-        # keep an index of the binary offset within bindata at which each line starts
-        for key, line in dictionary.items():
-            dictionary[key] = convert_item(line, lang, context)
-            # store the offset of the line in the index as a 16 bit little endian value
-            index[num * 2] = (current_offset & 0xFF)
-            index[num * 2 + 1] = (current_offset >> 8) & 0xFF
-            linedata = bytes.fromhex(dictionary[key]['bytes'])
-
-            bindata.extend(linedata)
-            current_offset += len(linedata)
-
-            num += 1
-
-        # Write the index and bindata to the file
-        binFile.write(index)
-        binFile.write(bindata)
-        binFile.seek(0, os.SEEK_END)
-        if binFile.tell() > MAX_BIN_SIZES[section]:
-            log_warning_error(lang, "Error", f'Section {section} exceeds the max binary file size by {binFile.tell() - MAX_BIN_SIZES[section]} bytes!', context=context)
-        binFile.close()
-
 def write_enum_to_header_file(hFile, prefix, dictionary):
     num = 0
     for key, line in dictionary.items():
@@ -1007,14 +962,18 @@ def update_xlsx_file(build_xlsx_mode):
         print(f"ERROR: Invalid BUILD_XLSX value '{build_xlsx_mode}'")
         sys.exit(1)
 
-def are_text_build_artifacts_newer():
+def are_text_build_artifacts_newer(lang):
     if debugpy.is_client_connected():
         print("\tDebugger connected, forcing text rebuild.")
         return False
 
-    artifacts = [TRANSLATED_H_PATH, TRANSLATED_CPP_PATH, OUTPUT_JSON_PATH]
+    artifacts = get_text_generated_files()
     if any(not path.exists() for path in artifacts):
         print("\tText artifacts missing - forcing rebuild.")
+        return False
+
+    if TEXT_LANG_PATH.read_text() != lang.name:
+        print("\tText artifacts are for another language - forcing rebuild.")
         return False
 
     artifacts_are_stale = are_generated_files_stale(get_text_source_files(), artifacts)
@@ -1305,14 +1264,15 @@ def update_generated_files(target_name, source_files, generated_files, generate_
     if debugpy.is_client_connected():
         print(f"\tDebugger connected, rebuilding {target_name}!")
         generate_function(lang)
-        return
+        return True
 
     if force_generate or are_generated_files_stale(source_files, generated_files):
         print(f"\t{target_name} outputs are outdated or missing. Rebuilding...")
         generate_function(lang)
-        return
+        return True
 
     print(f"\t{target_name} outputs are up to date. Skipping rebuild.")
+    return False
 
 def build_h():
     print("\tBuilding font.h")
@@ -1442,7 +1402,7 @@ def generate_font_files(lang):
     build_h()
 
 def update_font_files():
-    update_generated_files(
+    return update_generated_files(
         target_name="Fonts.h",
         source_files=get_font_source_files(),
         generated_files=get_font_generated_files(),
@@ -1452,20 +1412,18 @@ def update_font_files():
     )
 
 def get_text_source_files():
-    return [THIS_SCRIPT_PATH, TEXT_XLSX_PATH]
+    # The text layout depends on the font widths
+    return get_font_source_files() + [TEXT_XLSX_PATH]
 
 def get_text_generated_files():
-    generated_files = [TRANSLATED_H_PATH, TRANSLATED_CPP_PATH, OUTPUT_JSON_PATH]
-    for lang in Languages:
-        for section in textSections:
-            generated_files.append(Path(os.curdir) / "to_compress" / f"{section}_{lang.name.lower()}.bin")
-    return generated_files
+    return [TRANSLATED_H_PATH, TRANSLATED_CPP_PATH, OUTPUT_JSON_PATH, TEXT_LANG_PATH]
 
 def generate_text_files(lang):
     generate_header_file()
     generate_text_tables(lang)
     generate_cpp_file()
     output_json_file(lang)
+    TEXT_LANG_PATH.write_text(lang.name)
 
 def update_text_files(lang):
     # force_generate is set to true because we're only generating the BUILD_LANG.
@@ -1483,13 +1441,17 @@ def update_text_files(lang):
 def main():
     lang_name, _, build_xlsx_mode = parse_build_args(sys.argv)
     print("Running text_helper:")
-    update_font_files()
+    font_tables_loaded = update_font_files()
     update_xlsx_file(build_xlsx_mode)
-    if are_text_build_artifacts_newer():
+    lang = LanguageStringMap[lang_name]
+    if are_text_build_artifacts_newer(lang):
         print("text_helper finished!\n")
         return
+    # The text layout needs the font width tables, which are only filled when the fonts get rebuilt
+    if not font_tables_loaded:
+        generate_tables()
     transfer_xlsx_to_dict()
-    update_text_files(LanguageStringMap[lang_name])
+    update_text_files(lang)
     print("text_helper finished!\n")
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 """Runs PTGB's GB payloads on Game Boy ROMs in PyBoy.
 
-For each ROM: the universal payload, the checksum lookup, the specific payload
-and the first packet exchange. Then a few ROMs with an unknown global checksum,
-which PTGB must turn away before the save is touched.
+For each ROM: the universal payload (every Gen 1 stream for Gen 1 games), the
+checksum lookup, the specific payload and the first packet exchange. Then a few
+ROMs with an unknown global checksum, which must restart without touching the
+save, and the ROM hacks without their pick, which must not answer.
 
 ROMs are the files and folders given as arguments, or else the entries of
 PTGB_ROM_PATH plus the .gb/.gbc files in the repository root. Build the payloads
@@ -32,10 +33,6 @@ if TYPE_CHECKING:
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROM_PATH_ENV = "PTGB_ROM_PATH"
 ROM_SUFFIXES = (".gb", ".gbc")
-GEN1_UNIVERSAL = (
-    REPO_ROOT
-    / "tools/gb-payload-generator/build/universalPayloadGen1/universalPayloadGen1.bin"
-)
 GEN2_UNIVERSAL = (
     REPO_ROOT
     / "tools/gb-payload-generator/build/universalPayloadGen2/universalPayloadGen2.bin"
@@ -46,6 +43,8 @@ CONTAINER_DEF = REPO_ROOT / "container/GB_Payloads.containerdef"
 REQUIREMENTS = Path(__file__).resolve().parent / "requirements.txt"
 PCCS_ROM_VALUES_DIR = REPO_ROOT / "PCCS/tools/table-generator/src/gb_rom_values"
 
+# The RomHack a Gen 1 variant's players pick, by part of the variant name. Other variants pick ROM_HACK_NONE.
+GEN1_VARIANT_ROM_HACK = {"_SHIN": "ROM_HACK_SHIN"}
 # Stack pointer at the enemy party list. Measure it after walking into the Trade Center from a save:
 # jumping to the map from another state gives a different depth.
 GEN1_PARTY_LIST_SP = 0xDFE5
@@ -72,13 +71,29 @@ SERIAL_INTERRUPT = 0x08
 ROM_BANK_SIZE = 0x4000
 INCSYM_DEF = re.compile(r"\s*DEF\s+(\w+)\s*(?:=|EQU)\s*(?:\$|0[xX])?([0-9a-fA-F]+)")
 
+RESET_SETTLE_FRAMES = 60
 GB_FRAMES_PER_SECOND = 59.7275
+# A supported ROM must send its checksum packet within this fraction of PTGB's time limit.
+CHECKSUM_WAIT_MARGIN = 4
 LINK_NORMAL = "normal"
 # A copy of the ROM with a global checksum PTGB doesn't know, like a new release would have.
 LINK_UNTESTED = "untested"
+# A ROM hack without its pick: stage 1 never runs, so PTGB's time limit has to end the link.
+LINK_NO_ANSWER = "no answer"
 # Extra runs after the normal ones.
-UNTESTED_VARIANTS = ("RED_EN", "YELLOW_EN", "GOLD_EN", "CRYSTAL_EN_v1")
+UNTESTED_VARIANTS = (
+    "RED_EN",
+    "YELLOW_EN",
+    "GOLD_EN",
+    "CRYSTAL_EN_v1",
+    "RED_EN_SHIN",
+)
 UNTESTED_LABEL = "with an unknown global checksum"
+NO_PICK_VARIANTS = (
+    "RED_EN_SHIN",
+    "RED_JP_SHIN",
+)
+NO_PICK_LABEL = "without the ROM hack pick"
 # Cartridge RAM banks by header byte 0x0149.
 SRAM_BANKS = {0x00: 0, 0x01: 1, 0x02: 1, 0x03: 4, 0x04: 16, 0x05: 8}
 
@@ -95,6 +110,10 @@ GEN1_META = {
     "RED_EN": ("pokered_en", INTERNATIONAL_NAME_LENGTH),
     "BLUE_EN": ("pokeblue_en", INTERNATIONAL_NAME_LENGTH),
     "YELLOW_EN": ("pokeyellow_en", INTERNATIONAL_NAME_LENGTH),
+    "RED_EN_SHIN": ("pokered_shin_en", INTERNATIONAL_NAME_LENGTH),
+    "BLUE_EN_SHIN": ("pokered_shin_en", INTERNATIONAL_NAME_LENGTH),
+    "RED_JP_SHIN": ("pokered_shin_jp", INTERNATIONAL_NAME_LENGTH),
+    "BLUE_JP_SHIN": ("pokeblue_shin_jp", INTERNATIONAL_NAME_LENGTH),
     **{
         f"{game}_{language}": (
             f"poke{game.lower()}_{language.lower()}",
@@ -161,6 +180,13 @@ GEN2_META = {
         "patch_addr": 0xC6D0,
         "stack": 0xC0BB,
     },
+    # Crystal Clear has no PCCS entry of its own.
+    "CRYSTAL_EN_CC": {
+        "stem": "pokecrystalcc_en",
+        "serial_offset": 0x67,
+        "patch_addr": 0xC6D0,
+        "stack": 0xC0BB,
+    },
     # Entries with a "pccs" (language, game) key take the serial hook, patch
     # list and stack from that PCCS GB_ROM entry. The Japanese games above are
     # hand-typed, as their PCCS entries carry no link fields.
@@ -185,6 +211,8 @@ class Result:
     rom: str
     header: str
     expected: str
+    rom_hack: str = "-"
+    other_picks: str = "-"
     detected: str = "-"
     exploit_reached: bool = False
     checksum_seconds: float | None = None
@@ -251,6 +279,27 @@ def load_link_tables() -> tuple[list[tuple[int, int, int, str]], dict[str, str]]
             f"{len(variants)} GameBoyROM values in {LINK_HANDLER_H}"
         )
     return rows, dict(zip(variants, payloads))
+
+
+def load_rom_hack_gen1_payloads() -> dict[str, str]:
+    return {
+        match.group(2): match.group(1)
+        for match in re.finditer(
+            r"GB_PayloadsFiles::(\w+)\s*,\s*//\s*(ROM_HACK_\w+)",
+            array_block(LINK_HANDLER_H.read_text(), "RomHackGen1UniversalPayloads", LINK_HANDLER_H),
+        )
+    }
+
+
+def gen1_rom_hack(variant: str) -> str:
+    return next(
+        (hack for name, hack in GEN1_VARIANT_ROM_HACK.items() if name in variant),
+        "ROM_HACK_NONE",
+    )
+
+
+def rom_hack_label(rom_hack: str) -> str:
+    return rom_hack.removeprefix("ROM_HACK_").lower()
 
 
 def load_payload_paths() -> dict[str, Path]:
@@ -523,6 +572,31 @@ def emulated_exchange_return(
     rf.PC = ret
 
 
+@dataclass
+class LinkLimits:
+    """The untested version replies and checksum wait from link_handler.h."""
+
+    untested_reply: dict[int, bytes]
+    checksum_wait_seconds: int
+
+
+def load_link_limits() -> LinkLimits:
+    text = LINK_HANDLER_H.read_text()
+    replies = {}
+    for gen in (1, 2):
+        name = f"UNTESTED_VERSION_REPLY_GEN{gen}"
+        match = re.search(rf"#define {name} \{{([^}}]*)\}}", text)
+        if match is None:
+            raise ValueError(f"{LINK_HANDLER_H} does not define {name}")
+        reply = bytes(int(value, 16) for value in match.group(1).split(","))
+        # Framed like LinkConnection::loadUntestedVersionReply: the preamble byte, the reply, zeros.
+        replies[gen] = bytes([0xFD]) + reply + bytes(255 - len(reply))
+    match = re.search(r"#define CHECKSUM_WAIT_SECONDS (\d+)", text)
+    if match is None:
+        raise ValueError(f"{LINK_HANDLER_H} does not define CHECKSUM_WAIT_SECONDS")
+    return LinkLimits(replies, int(match.group(1)))
+
+
 def with_untested_checksum(
     rom_bytes: bytes, rows: list[tuple[int, int, int, str]]
 ) -> bytes:
@@ -537,6 +611,23 @@ def with_untested_checksum(
     copy = bytearray(rom_bytes)
     copy[0x014E], copy[0x014F] = pair
     return bytes(copy)
+
+
+def header_entry_target(rom_bytes: bytes) -> int:
+    if rom_bytes[0x0101] != 0xC3:
+        raise ValueError(
+            f"header entry point is not a jump: {format_bytes(rom_bytes[0x0100:0x0104])}"
+        )
+    return rom_bytes[0x0102] | (rom_bytes[0x0103] << 8)
+
+
+def cgb_flag_address(rom_bytes: bytes) -> int | None:
+    # Games that keep a GBC flag in HRAM start with cp $11; jr z; xor a; jr; ld a, n; ldh [n], a
+    start = header_entry_target(rom_bytes)
+    code = rom_bytes[start:start + 11]
+    if code[:3] == b"\xFE\x11\x28" and code[9] == 0xE0:
+        return 0xFF00 | code[10]
+    return None
 
 
 def read_sram(pyboy: PyBoy, rom_bytes: bytes) -> bytes:
@@ -566,6 +657,7 @@ class PtgbLinkSide:
         rom_bytes: bytes,
         variant: str,
         payload_paths: dict[str, Path],
+        limits: LinkLimits,
         mode: str,
         gen: int,
         checksum_hl: int,
@@ -579,6 +671,7 @@ class PtgbLinkSide:
         self.rom_bytes = rom_bytes
         self.variant = variant
         self.payload_paths = payload_paths
+        self.limits = limits
         self.mode = mode
         self.gen = gen
         self.checksum_hl = checksum_hl
@@ -595,11 +688,19 @@ class PtgbLinkSide:
         self.reply: bytes | None = None
         self.specific_sent = False
         self.done = False
-        self.sram_before = read_sram(pyboy, rom_bytes) if mode == LINK_UNTESTED else None
+        self.untested_reply_sent = False
+        # Untested mode snapshots it right before the reply
+        self.sram_before = read_sram(pyboy, rom_bytes) if mode == LINK_NO_ANSWER else None
+        self.cgb_flag_address = cgb_flag_address(rom_bytes)
+        self.cgb_flag_before: int | None = None
+        self.restarted = False
+        self.restart_frame: int | None = None
 
     def goal(self) -> str:
         if self.mode == LINK_UNTESTED:
-            return "the wait for a reply PTGB doesn't send"
+            return "the game's restart after the untested version reply"
+        if self.mode == LINK_NO_ANSWER:
+            return "the end of PTGB's time limit without a checksum packet"
         return "the specific payload packet exchange"
 
     def checksum_seconds(self) -> float | None:
@@ -633,7 +734,11 @@ class PtgbLinkSide:
         ret = memory[rf.SP] | (memory[rf.SP + 1] << 8)
         self.serial_calls += 1
         registers = f"HL={hl:#06x} DE={de:#06x} BC={count:#06x}"
-        if count == 4 and hl == self.checksum_hl and de == 0xC900:
+        if self.untested_reply_sent:
+            self.fail(f"the Game Boy kept exchanging bytes after the untested version reply ({registers})")
+        elif self.mode == LINK_NO_ANSWER:
+            self.fail(f"the Game Boy answered at frame {self.frame} ({registers})")
+        elif count == 4 and hl == self.checksum_hl and de == 0xC900:
             self.on_checksum_packet(hl)
             if not self.done:
                 emulated_exchange_return(self.pyboy, rf, ret, hl, de, count)
@@ -644,11 +749,12 @@ class PtgbLinkSide:
             and self.mode == LINK_UNTESTED
             and self.checksum_packets
         ):
-            # PTGB ends the link after an unknown checksum, so the Game Boy waits here for good.
-            if read_sram(self.pyboy, self.rom_bytes) != self.sram_before:
-                self.fail("the save RAM changed before PTGB ended the link")
-            else:
-                self.succeed()
+            self.sram_before = read_sram(self.pyboy, self.rom_bytes)
+            if self.cgb_flag_address is not None:
+                self.cgb_flag_before = memory[self.cgb_flag_address]
+            self.untested_reply_sent = True
+            reply = self.limits.untested_reply[self.gen]
+            emulated_exchange_return(self.pyboy, rf, ret, hl, de, count, reply[1:256])
         elif count == 0xFF and hl == self.checksum_hl + 4 and de == 0xC900 and self.reply is not None:
             reply = self.reply
             self.reply = None
@@ -667,7 +773,14 @@ class PtgbLinkSide:
                 )
             else:
                 self.result.specific_ok = True
-                self.succeed()
+                limit = self.limits.checksum_wait_seconds / CHECKSUM_WAIT_MARGIN
+                if self.checksum_seconds() > limit:
+                    self.fail(
+                        f"checksum packet after {self.checksum_seconds():.2f} s, over 1/{CHECKSUM_WAIT_MARGIN} "
+                        f"of PTGB's {self.limits.checksum_wait_seconds} s limit"
+                    )
+                else:
+                    self.succeed()
         else:
             self.fail(
                 f"unexpected serial exchange {registers} after "
@@ -710,8 +823,8 @@ class PtgbLinkSide:
                 f"0x014E..0x014F {format_bytes(self.rom_bytes[0x014E:0x0150])}"
             )
 
-        # Same order as LinkConnection::loadCurrGameFromChecksum. A damaged or unknown checksum
-        # ends the link with no reply.
+        # Same order as LinkConnection::loadCurrGameFromChecksum. A damaged checksum ends the link
+        # with no reply, an unknown one gets the untested version reply.
         if sum_byte != (byte0 + byte1) & 0x7F:
             problems.append(f"checksum safety byte {sum_byte:02X} invalid for {byte0:02X} {byte1:02X}")
             detected = "DAMAGED"
@@ -737,6 +850,32 @@ class PtgbLinkSide:
         self.result.checksum_ok = not problems
         for problem in problems:
             self.fail(problem)
+
+    def on_restart(self, _context) -> None:
+        if self.done:
+            return
+        if not self.untested_reply_sent:
+            self.fail("the game restarted before any untested version reply")
+        self.restarted = True
+
+    def check_no_answer(self) -> None:
+        self.result.detected = "NO ANSWER"
+        if read_sram(self.pyboy, self.rom_bytes) != self.sram_before:
+            self.fail("the save RAM changed while the Game Boy wasn't answering")
+        else:
+            self.succeed()
+
+    def check_restart(self) -> None:
+        flag = None if self.cgb_flag_address is None else self.pyboy.memory[self.cgb_flag_address]
+        if read_sram(self.pyboy, self.rom_bytes) != self.sram_before:
+            self.fail("the save RAM changed after the untested version reply")
+        elif flag is not None and bool(flag) != bool(self.cgb_flag_before):
+            self.fail(
+                f"the Game Boy Color flag at {self.cgb_flag_address:#06x} went from "
+                f"{self.cgb_flag_before:#04x} to {flag:#04x} across the restart"
+            )
+        else:
+            self.succeed()
 
 
 def serial_interrupt_handler(rom_bytes: bytes) -> int:
@@ -778,6 +917,10 @@ def clock_byte(pyboy: PyBoy) -> None:
 
 
 def run_link(pyboy: PyBoy, side: PtgbLinkSide, frames: int, press_a: bool = False) -> int:
+    if side.mode == LINK_UNTESTED:
+        frames += RESET_SETTLE_FRAMES
+    elif side.mode == LINK_NO_ANSWER:
+        frames = round(side.limits.checksum_wait_seconds * GB_FRAMES_PER_SECOND)
     for frame in range(frames):
         side.frame = frame
         clock_byte(pyboy)
@@ -787,8 +930,14 @@ def run_link(pyboy: PyBoy, side: PtgbLinkSide, frames: int, press_a: bool = Fals
             else:
                 pyboy.button_release("a")
         pyboy.tick(1, False)
+        if side.restarted and side.restart_frame is None:
+            side.restart_frame = frame
+        if side.restart_frame is not None and frame - side.restart_frame >= RESET_SETTLE_FRAMES:
+            side.check_restart()
         if side.done:
             return frame + 1
+    if side.mode == LINK_NO_ANSWER:
+        side.check_no_answer()
     return frames
 
 
@@ -842,6 +991,7 @@ def run_gen1(
     payload_paths: dict[str, Path],
     universal_bytes: bytes,
     pccs: dict[str, dict[str, int]],
+    limits: LinkLimits,
     mode: str = LINK_NORMAL,
 ) -> None:
     stem, name_len = GEN1_META[variant]
@@ -983,6 +1133,7 @@ def run_gen1(
             rom_bytes,
             variant,
             payload_paths,
+            limits,
             mode,
             gen=1,
             checksum_hl=0xC6D0,
@@ -991,6 +1142,7 @@ def run_gen1(
             specific_jumps=specific_jumps,
         )
         pyboy.hook_register(0, serial_hook_addr, side.on_serial, None)
+        pyboy.hook_register(0, header_entry_target(rom_bytes), side.on_restart, None)
         frame_count = run_link(pyboy, side, 220, press_a=variant in GEN1_PRESS_A_VARIANTS)
         result.checksum_seconds = side.checksum_seconds()
 
@@ -1041,6 +1193,7 @@ def run_gen2(
     payload_paths: dict[str, Path],
     universal_bytes: bytes,
     pccs: dict[str, dict[str, int]],
+    limits: LinkLimits,
     mode: str = LINK_NORMAL,
 ) -> None:
     meta = GEN2_META[variant]
@@ -1098,6 +1251,7 @@ def run_gen2(
             rom_bytes,
             variant,
             payload_paths,
+            limits,
             mode,
             gen=2,
             checksum_hl=0xC8D0,
@@ -1106,6 +1260,7 @@ def run_gen2(
             specific_jumps={},
         )
         pyboy.hook_register(0, serial_target, side.on_serial, None)
+        pyboy.hook_register(0, header_entry_target(rom_bytes), side.on_restart, None)
 
         pyboy.memory[0x2000] = name_bank
         pyboy.memory[rom_bank] = name_bank
@@ -1165,9 +1320,14 @@ def main() -> int:
         rows, variant_to_payload_enum = load_link_tables()
         payload_paths_by_enum = load_payload_paths()
         pccs = load_pccs_rom_values()
-        gen1_universal = GEN1_UNIVERSAL.read_bytes()
+        gen1_payload_by_rom_hack = load_rom_hack_gen1_payloads()
+        gen1_universal = {
+            payload_enum: payload_paths_by_enum[payload_enum].read_bytes()
+            for payload_enum in gen1_payload_by_rom_hack.values()
+        }
         gen2_universal = GEN2_UNIVERSAL.read_bytes()
-    except (OSError, ValueError) as exc:
+        limits = load_link_limits()
+    except (KeyError, OSError, ValueError) as exc:
         print(f"Failed to load the PTGB tables or payload build artifacts: {exc}", file=sys.stderr)
         return 2
     payload_path_by_variant = {
@@ -1220,14 +1380,31 @@ def main() -> int:
             print(f"Testing {rom_path.name} ({variant})...", flush=True)
 
         if variant in GEN1_META:
-            run_gen1(
-                variant,
-                rom_bytes,
-                result,
-                rows,
-                payload_path_by_variant,
-                gen1_universal,
-                pccs,
+            # Run the link once per Gen 1 universal payload the player's pick can select.
+            runs = {}
+            for payload_enum, universal_bytes in gen1_universal.items():
+                runs[payload_enum] = Result(rom_path.name, header_text, variant)
+                run_gen1(
+                    variant,
+                    rom_bytes,
+                    runs[payload_enum],
+                    rows,
+                    payload_path_by_variant,
+                    universal_bytes,
+                    pccs,
+                    limits,
+                )
+            rom_hack = gen1_rom_hack(variant)
+            picked_payload = gen1_payload_by_rom_hack[rom_hack]
+            result = runs[picked_payload]
+            result.rom_hack = rom_hack_label(rom_hack)
+            other_picks: dict[str, list[str]] = {}
+            for hack, payload_enum in gen1_payload_by_rom_hack.items():
+                if payload_enum != picked_payload:
+                    other_picks.setdefault(payload_enum, []).append(rom_hack_label(hack))
+            result.other_picks = ", ".join(
+                f"{'/'.join(labels)}: {'PASS' if runs[payload_enum].passed else 'FAIL'}"
+                for payload_enum, labels in other_picks.items()
             )
         elif variant in GEN2_META:
             run_gen2(
@@ -1238,6 +1415,7 @@ def main() -> int:
                 payload_path_by_variant,
                 gen2_universal,
                 pccs,
+                limits,
             )
         else:
             result.add_diag(f"no emulator harness configured for variant {variant}")
@@ -1245,25 +1423,32 @@ def main() -> int:
         results.append(result)
 
     skipped_cases = []
-    for variant in UNTESTED_VARIANTS:
-        label = f"{variant} {UNTESTED_LABEL}"
+    cases = [(variant, LINK_UNTESTED, UNTESTED_LABEL) for variant in UNTESTED_VARIANTS]
+    cases += [(variant, LINK_NO_ANSWER, NO_PICK_LABEL) for variant in NO_PICK_VARIANTS]
+    for variant, mode, case_label in cases:
+        label = f"{variant} {case_label}"
         if variant not in rom_by_variant:
             skipped_cases.append(label)
             continue
-        rom_bytes = with_untested_checksum(rom_by_variant[variant], rows)
+        rom_bytes = rom_by_variant[variant]
+        if mode == LINK_UNTESTED:
+            rom_bytes = with_untested_checksum(rom_bytes, rows)
         result = Result(label, format_bytes(header_triple(rom_bytes)), variant)
         if args.verbose:
             print(f"Testing {result.rom}...", flush=True)
         if variant in GEN1_META:
+            rom_hack = gen1_rom_hack(variant) if mode == LINK_UNTESTED else "ROM_HACK_NONE"
+            result.rom_hack = rom_hack_label(rom_hack)
             run_gen1(
                 variant,
                 rom_bytes,
                 result,
                 rows,
                 payload_path_by_variant,
-                gen1_universal,
+                gen1_universal[gen1_payload_by_rom_hack[rom_hack]],
                 pccs,
-                LINK_UNTESTED,
+                limits,
+                mode,
             )
         else:
             run_gen2(
@@ -1274,7 +1459,8 @@ def main() -> int:
                 payload_path_by_variant,
                 gen2_universal,
                 pccs,
-                LINK_UNTESTED,
+                limits,
+                mode,
             )
         results.append(result)
 
@@ -1282,6 +1468,8 @@ def main() -> int:
         "ROM",
         "Header",
         "Expected",
+        "ROM hack",
+        "Other picks",
         "Detected",
         "Exploit",
         "Checksum",
@@ -1296,6 +1484,8 @@ def main() -> int:
                 result.rom,
                 result.header,
                 result.expected,
+                result.rom_hack,
+                result.other_picks,
                 result.detected,
                 "yes" if result.exploit_reached else "no",
                 "yes" if result.checksum_ok else "no",
@@ -1338,7 +1528,10 @@ def main() -> int:
     if timed:
         slowest = max(timed, key=lambda result: result.checksum_seconds)
         print()
-        print(f"Slowest checksum packet: {slowest.checksum_seconds:.2f} s ({slowest.rom})")
+        print(
+            f"Slowest checksum packet: {slowest.checksum_seconds:.2f} s ({slowest.rom}), "
+            f"PTGB waits {limits.checksum_wait_seconds} s"
+        )
 
     passed = sum(1 for result in results if result.passed)
     print()

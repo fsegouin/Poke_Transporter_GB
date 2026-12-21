@@ -30,6 +30,46 @@ PartyData:
 	db DITTO
 .partyList
 	ds 9, DITTO ; Along with previous values, ensures that ditto's species names will be visible on screen.
+IF DEF(SHIN)
+	; Shin stream, picked by the player in PTGB. Shin needs 0xC9 as the row 352 stack smasher where European Red/Blue need 0xFC.
+	ds 4, 0xE3 ; Blank names on Shin.
+	ds 37, MEW ; Mew is the best available filler, only taking 3 normal text chars of space on every language.
+	db 0xE3 ; Blank on Shin; avoids wait characters in Shin's name table.
+	ds 33, MEW
+	db 0xC6 ; Same as the official list.
+	ds 11, MEW
+	db 0xCC ; Row 96 trampoline on Shin: its name at 0xCBD6 ends in RET to the species-memory bridge at 0xD9FE.
+	ds 17, MEW
+	db 0 ; Same as the official list.
+	db 0xC6 ; Same as the official list.
+	ds 2, MEW
+	db 0xE3 ; Blank on non-JP RB. This nickname would normally be placed at 0xCD8E, which must be kept clear for the RB payload to work properly.
+	ds 5, MEW
+	ds 3, MEW ; Safe filler on Shin.
+	db 0xE3 ; Same as the official list.
+	ds 18, MEW
+	db MEW ; Prevents sound corruption on non-JP versions
+	ds 27, MEW
+	db MR_MIME ; Affects the stack on JP versions, following species names will instead be written from address offset 0xD819.
+	ds 17, MEW
+	db RAICHU ; Same name on all non-JP versions, prevents wLetterPrintingDelayFlags from being overwritten to values that would slow down text printing.
+	ds 28, MEW ; Safe filler on Shin.
+	db PIDGEOTTO ; On JP, the diacritics on the 1st and 2nd characters of this species name (ピジョン) will overwrite the stack, leading to a return to 0xE5E4.
+	ds 51, MEW
+	db MEW ; Row 273 filler.
+	ds 3, MEW
+	db 0xDB ; Row 277: Shin skips the stack overwrite at this row and uses the row 352 species below.
+	ds 58, MEW
+	jr .skip ; Same as the official list.
+	ds 14, MEW
+	db 0xC9 ; Row 352 stack smasher on Shin, jumping to 0xCBD1.
+	; Species-memory bridge at 0xD9FE
+	ld a, 1
+	ld [rROMB0], a
+	jp SerialPatchPreamble.end
+	ds 18, MEW
+ELSE
+	; Official stream
 	ds 4, 0xE0 ; Blank name on JP, leaves patch list data as intact as possible.
 	ds 37, MEW ; Mew is the best available filler, only taking 3 normal text chars of space on every language.
 	db 0xBF ; Only affects INT Yellow, places FA 60 D3 47 FA 67 D3 CD 7E 47 at 0xC83E. The first character is later read as a pointer.
@@ -52,12 +92,13 @@ PartyData:
 	ds 28, 0xE0 ; On non-JP versions, the 0xE0 at offset 16 will be overwritten to a 0xFE. On EN Yellow, this enables serial interrupt ACE using printer opcode 0xFA, with an effect pointer at 0xCD4F
 	db PIDGEOTTO ; On JP, the diacritics on the 1st and 2nd characters of this species name (ピジョン) will overwrite the stack, leading to a return to 0xE5E4.
 	ds 51, MEW
-	db 0xE4 ; Blank on RB, places C9 FE 81 20 15 FA 71 C9 FE 00 at 0xD9AA, the latter 6 characters are then reinterpreted as species IDs. This causes EN Yellow to get stuck printing 0xC9's name, while ensuring the stack smash species ID remains intact. WHen the player presses A twice on this state, the game will execute code starting from  (due to the placement of 0xFE's species name intercepting the expected jump towards 0xFA0E).
+	db 0xE4 ; Blank on RB, places C9 FE 81 20 15 FA 71 C9 FE 00 at 0xD9AA, the latter 6 characters are then reinterpreted as species IDs. This causes EN Yellow to get stuck printing 0xC9's name, while ensuring the stack smash species ID remains intact. When the player presses A twice on this state, the game will execute code starting from  (due to the placement of 0xFE's species name intercepting the expected jump towards 0xFA0E).
 	ds 62, MEW
 	jr .skip ; On EN Y, this is placed at 0xD9EC, and safely causes a jump to a safer jump.
 	ds 14, MEW
 	db 0xFC ; Used as a stack smasher on all non-JP versions. On RB, this jumps execution to 0xCD8A. On Y, this jumps execution to 0xCAE2.
 	ds 26, MEW
+ENDC
 	jp SerialPatchPreamble.end ; Placed at 0xFA1C on non-JP, non-EN versions of Y.
 	ds 2, MEW
 .skip

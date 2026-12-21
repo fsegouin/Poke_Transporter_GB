@@ -9,6 +9,12 @@ _**Poké Transporter GB is also NOT compatible with bootleg versions of any Pok�
 ## Notes
 Pokémon Transfered using Poké Transporter GB *will* be removed from Red, Blue, Yellow, Gold, Silver, or Crystal.
 
+These ROM hacks are supported too:
+- Pokémon Crystal Clear 2.6.0. Transfer from it like from the official games.
+- Shin Pokémon Red and Blue v1.25.0 (Red Version, Blue Version, Red JP Version and Blue JP Version). These need an extra step: on the main menu, hold SELECT and press A on TRANSFER POKéMON, then pick Shin POKéMON RED/BLUE from the list. Press B in the list to go back to the normal transfer. You have to do this every time you transfer from Shin. If the Game Boy doesn't answer after about 30 seconds, the hack wasn't picked: restart the Game Boy and try again.
+
+Other versions of these hacks aren't supported yet. Developer notes are in [ROM hack support](docs/rom-hack-support.md).
+
 Poke Transporter GB supports original gen III cartridges AND the gen III games in mode B on the [EZ Flash Omega Definitive Edition flashcart](docs/EZ_Flash_Omega_DE.md).
 
 ## Usage
