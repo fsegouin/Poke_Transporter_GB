@@ -68,6 +68,13 @@ IF DEF(SHIN)
 	ld [rROMB0], a
 	jp SerialPatchPreamble.end
 	ds 18, MEW
+ELIF DEF(PURERGB)
+	; PureRGB stream, picked by the player in PTGB. PureRGB's glitch names hold wait characters (0xE0, 0xE3), so the official chain cannot run.
+	ds 54, MEW
+	db 0xD1 ; Row 63, printed into the Trade Center map buffer, which is filled with 0x0E (ld c, n). As code, it returns to 0xDA21.
+	ds 288, MEW
+	db 0xD1 ; Row 352 stack smasher on PureRGB, jumping to 0xC922 and leaving 0xDA21 as the next return address.
+	ds 31, MEW ; Placed at 0xDA06, harmless as code.
 ELSE
 	; Official stream
 	ds 4, 0xE0 ; Blank name on JP, leaves patch list data as intact as possible.
@@ -97,18 +104,25 @@ ELSE
 	jr .skip ; On EN Y, this is placed at 0xD9EC, and safely causes a jump to a safer jump.
 	ds 14, MEW
 	db 0xFC ; Used as a stack smasher on all non-JP versions. On RB, this jumps execution to 0xCD8A. On Y, this jumps execution to 0xCAE2.
-	ds 26, MEW
+.loadBank1 ; Only reached from .skip, 0xFC is an invalid opcode.
+	ldh [hLoadedROMBank], a
+	ld [rROMB0], a
+	jp SerialPatchPreamble.end
+	ds 18, MEW
 ENDC
-	jp SerialPatchPreamble.end ; Placed at 0xFA1C on non-JP, non-EN versions of Y.
+	jp SerialPatchPreamble.end ; Placed at 0xFA1C on non-JP, non-EN versions of Y, and at 0xDA25 on PureRGB.
 	ds 2, MEW
 .skip
 	xor a
 	ld [wPrinterConnectionOpen], a
-	ld b, 1
-	ds 3, 0
+	ds 5, 0 ; MEW's name is printed over the last 3 bytes.
 	call SerialInterrupt
-	ld hl, SerialPatchPreamble.end
-	jp Bankswitch ; Bankswitch in EN Yellow. PrintWaitingText is located in ROM bank 01, so we must switch to correctly find it.
+IF DEF(SHIN) || DEF(PURERGB)
+	jp SerialPatchPreamble.end
+ELSE
+	ld a, 1
+	jr .loadBank1 ; PrintWaitingText is located in ROM bank 01, but EN Yellow gets here with another bank loaded. Bankswitch's address is different on Yellow Legacy.
+ENDC
 .end
 ds PAYLOAD_SIZE - (PartyData.end - PartyDataPreamble), 0
 ENDL

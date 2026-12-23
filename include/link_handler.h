@@ -16,16 +16,23 @@ enum GameBoyROM
     RED_JP_SHIN,
     RED_EN,
     RED_EN_SHIN,
+    RED_EN_SHIN_ORIGBACK,
+    RED_EN_PURERGB,
     RED_FR,
     RED_IT,
     RED_DE,
     RED_SP,
     GREEN_JP_v0,
     GREEN_JP_v1,
+    GREEN_EN_SHIN,
+    GREEN_EN_PURERGB,
     BLUE_JP,
     BLUE_JP_SHIN,
+    BLUE_JP_SHIN_ORIGBACK,
     BLUE_EN,
     BLUE_EN_SHIN,
+    BLUE_EN_SHIN_ORIGBACK,
+    BLUE_EN_PURERGB,
     BLUE_FR,
     BLUE_IT,
     BLUE_DE,
@@ -35,6 +42,7 @@ enum GameBoyROM
     YELLOW_JP_v2,
     YELLOW_JP_v3,
     YELLOW_EN,
+    YELLOW_EN_LEGACY,
     YELLOW_FR,
     YELLOW_IT,
     YELLOW_DE,
@@ -60,6 +68,7 @@ enum GameBoyROM
     CRYSTAL_EN_v1,
     CRYSTAL_EN_vA,
     CRYSTAL_EN_CC,
+    CRYSTAL_EN_CL,
     CRYSTAL_FR,
     CRYSTAL_IT,
     CRYSTAL_DE,
@@ -76,16 +85,23 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_SHIN_R, // RED_JP_SHIN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_R,    // RED_EN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN,   // RED_EN_SHIN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN_ORIGBACK, // RED_EN_SHIN_ORIGBACK
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_PURERED, // RED_EN_PURERGB
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_FR_R,    // RED_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_IT_R,    // RED_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_DE_R,    // RED_DE
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_SP_R,    // RED_SP
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_GR,   // GREEN_JP_v0
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_GR11, // GREEN_JP_v1
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN_GR, // GREEN_EN_SHIN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_PUREGREEN, // GREEN_EN_PURERGB
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_B,    // BLUE_JP
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_SHIN_B, // BLUE_JP_SHIN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_SHIN_B_ORIGBACK, // BLUE_JP_SHIN_ORIGBACK
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_B,    // BLUE_EN
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN,   // BLUE_EN_SHIN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_SHIN_ORIGBACK, // BLUE_EN_SHIN_ORIGBACK
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_PUREBLUE, // BLUE_EN_PURERGB
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_FR_B,    // BLUE_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_IT_B,    // BLUE_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_DE_B,    // BLUE_DE
@@ -95,6 +111,7 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_Y12,  // YELLOW_JP_v2
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_JP_Y13,  // YELLOW_JP_v3
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_Y,    // YELLOW_EN
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN1_EN_YL,   // YELLOW_EN_LEGACY
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_FR_Y,    // YELLOW_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_IT_Y,    // YELLOW_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN1_DE_Y,    // YELLOW_DE
@@ -120,6 +137,7 @@ const GB_PayloadsFiles GameBoyROMPayloads[] =
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_C11,  // CRYSTAL_EN_v1
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_CAU,  // CRYSTAL_EN_vA
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_CC,   // CRYSTAL_EN_CC
+        GB_PayloadsFiles::SPECIFICPAYLOADGEN2_EN_CL,   // CRYSTAL_EN_CL
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_FR_C,    // CRYSTAL_FR
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_IT_C,    // CRYSTAL_IT
         GB_PayloadsFiles::SPECIFICPAYLOADGEN2_DE_C,    // CRYSTAL_DE
@@ -133,16 +151,23 @@ const Language GameBoyROMLanguages[] =
         ENGLISH,  // RED_JP_SHIN
         ENGLISH,  // RED_EN
         ENGLISH,  // RED_EN_SHIN
+        ENGLISH,  // RED_EN_SHIN_ORIGBACK
+        ENGLISH,  // RED_EN_PURERGB
         FRENCH,   // RED_FR
         ITALIAN,  // RED_IT
         GERMAN,   // RED_DE
         SPANISH,  // RED_SP
         JAPANESE, // GREEN_JP_v0
         JAPANESE, // GREEN_JP_v1
+        ENGLISH,  // GREEN_EN_SHIN
+        ENGLISH,  // GREEN_EN_PURERGB
         JAPANESE, // BLUE_JP
         ENGLISH,  // BLUE_JP_SHIN
+        ENGLISH,  // BLUE_JP_SHIN_ORIGBACK
         ENGLISH,  // BLUE_EN
         ENGLISH,  // BLUE_EN_SHIN
+        ENGLISH,  // BLUE_EN_SHIN_ORIGBACK
+        ENGLISH,  // BLUE_EN_PURERGB
         FRENCH,   // BLUE_FR
         ITALIAN,  // BLUE_IT
         GERMAN,   // BLUE_DE
@@ -152,6 +177,7 @@ const Language GameBoyROMLanguages[] =
         JAPANESE, // YELLOW_JP_v2
         JAPANESE, // YELLOW_JP_v3
         ENGLISH,  // YELLOW_EN
+        ENGLISH,  // YELLOW_EN_LEGACY
         FRENCH,   // YELLOW_FR
         ITALIAN,  // YELLOW_IT
         GERMAN,   // YELLOW_DE
@@ -177,6 +203,7 @@ const Language GameBoyROMLanguages[] =
         ENGLISH,  // CRYSTAL_EN_v1
         ENGLISH,  // CRYSTAL_EN_vA
         ENGLISH,  // CRYSTAL_EN_CC
+        ENGLISH,  // CRYSTAL_EN_CL
         FRENCH,   // CRYSTAL_FR
         ITALIAN,  // CRYSTAL_IT
         GERMAN,   // CRYSTAL_DE
@@ -191,16 +218,23 @@ const Version GameBoyROMVersions[] =
             RED,     // RED_JP_SHIN
             RED,     // RED_EN
             RED,     // RED_EN_SHIN
+            RED,     // RED_EN_SHIN_ORIGBACK
+            PURERED, // RED_EN_PURERGB
             RED,     // RED_FR
             RED,     // RED_IT
             RED,     // RED_DE
             RED,     // RED_SP
             GREEN,   // GREEN_JP_v0
             GREEN,   // GREEN_JP_v1
+            GREEN,   // GREEN_EN_SHIN
+            PUREGREEN, // GREEN_EN_PURERGB
             BLUE,    // BLUE_JP
             BLUE,    // BLUE_JP_SHIN
+            BLUE,    // BLUE_JP_SHIN_ORIGBACK
             BLUE,    // BLUE_EN
             BLUE,    // BLUE_EN_SHIN
+            BLUE,    // BLUE_EN_SHIN_ORIGBACK
+            PUREBLUE, // BLUE_EN_PURERGB
             BLUE,    // BLUE_FR
             BLUE,    // BLUE_IT
             BLUE,    // BLUE_DE
@@ -210,6 +244,7 @@ const Version GameBoyROMVersions[] =
             YELLOW,  // YELLOW_JP_v2
             YELLOW,  // YELLOW_JP_v3
             YELLOW,  // YELLOW_EN
+            YELLOW_LEGACY, // YELLOW_EN_LEGACY
             YELLOW,  // YELLOW_FR
             YELLOW,  // YELLOW_IT
             YELLOW,  // YELLOW_DE
@@ -235,6 +270,7 @@ const Version GameBoyROMVersions[] =
             CRYSTAL, // CRYSTAL_EN_v1
             CRYSTAL, // CRYSTAL_EN_vA
             CRYSTAL, // CRYSTAL_EN_CC
+            CRYSTAL_LEGACY, // CRYSTAL_EN_CL
             CRYSTAL, // CRYSTAL_FR
             CRYSTAL, // CRYSTAL_IT
             CRYSTAL, // CRYSTAL_DE
@@ -248,16 +284,23 @@ constexpr u8 GameBoyROMChecksumTable[][4]{
     {0xA0, 0x43, 0x19, RED_JP_SHIN},
     {0x20, 0x91, 0xE6, RED_EN},
     {0xA0, 0xCA, 0x35, RED_EN_SHIN},
+    {0xA0, 0xF8, 0x2E, RED_EN_SHIN_ORIGBACK},
+    {0xA0, 0x5A, 0xEC, RED_EN_PURERGB},
     {0x18, 0x7A, 0xFC, RED_FR},
     {0x18, 0x89, 0xD2, RED_IT},
     {0x18, 0x5C, 0xDC, RED_DE},
     {0x18, 0x38, 0x4A, RED_SP},
     {0x9C, 0xDD, 0xD5, GREEN_JP_v0},
     {0x9B, 0xF5, 0x47, GREEN_JP_v1},
+    {0x0A, 0x63, 0xC1, GREEN_EN_SHIN},
+    {0x0A, 0x8F, 0x3A, GREEN_EN_PURERGB},
     {0xE5, 0xDC, 0x36, BLUE_JP},
     {0x53, 0xED, 0xB1, BLUE_JP_SHIN},
+    {0x53, 0x23, 0xAB, BLUE_JP_SHIN_ORIGBACK},
     {0xD3, 0x9D, 0x0A, BLUE_EN},
     {0x53, 0xDB, 0x45, BLUE_EN_SHIN},
+    {0x53, 0x09, 0x41, BLUE_EN_SHIN_ORIGBACK},
+    {0x53, 0x91, 0x9E, BLUE_EN_PURERGB},
     {0xCB, 0x56, 0xA4, BLUE_FR},
     {0xCB, 0x5E, 0x9C, BLUE_IT},
     {0xCB, 0x2E, 0xBC, BLUE_DE},
@@ -267,6 +310,7 @@ constexpr u8 GameBoyROMChecksumTable[][4]{
     {0x1E, 0xED, 0xD9, YELLOW_JP_v2},
     {0x1D, 0xD9, 0x84, YELLOW_JP_v3},
     {0x97, 0x04, 0x7C, YELLOW_EN},
+    {0x96, 0x60, 0x93, YELLOW_EN_LEGACY},
     {0x5F, 0xB7, 0xC1, YELLOW_FR},
     {0x5C, 0x4E, 0x8F, YELLOW_IT},
     {0x61, 0x66, 0xFB, YELLOW_DE},
@@ -292,6 +336,7 @@ constexpr u8 GameBoyROMChecksumTable[][4]{
     {0x26, 0x18, 0xD2, CRYSTAL_EN_v1},
     {0x17, 0xAF, 0x7C, CRYSTAL_EN_vA},
     {0x27, 0xA6, 0x81, CRYSTAL_EN_CC},
+    {0x27, 0x55, 0x5A, CRYSTAL_EN_CL},
     {0x26, 0xF2, 0xE2, CRYSTAL_FR},
     {0x23, 0xDB, 0xBA, CRYSTAL_IT},
     {0x28, 0x49, 0x82, CRYSTAL_DE},
@@ -313,12 +358,27 @@ static_assert([] {
     return true;
 }(), "GameBoyROMChecksumTable rows must follow the GameBoyROM order");
 
+// The lookup only compares the last two bytes, so they can't repeat within a generation
+static_assert([] {
+    for (int i = 0; i < NO_GB_ROM; i++)
+    {
+        for (int j = i + 1; j < ((i < GOLD_JP_v0) ? GOLD_JP_v0 : NO_GB_ROM); j++)
+        {
+            if (GameBoyROMChecksumTable[i][1] == GameBoyROMChecksumTable[j][1] &&
+                GameBoyROMChecksumTable[i][2] == GameBoyROMChecksumTable[j][2])
+                return false;
+        }
+    }
+    return true;
+}(), "GameBoyROMChecksumTable has two games with the same global checksum");
+
 // Hacks that have to be picked from the hidden list (SELECT + TRANSFER POKéMON).
 // Hacks the normal payloads already work on are found by their checksum instead.
 enum RomHack
 {
     ROM_HACK_NONE, // Official games, and hacks that don't need picking
     ROM_HACK_SHIN,
+    ROM_HACK_PURERGB,
 
     ROM_HACK_COUNT,
 };
@@ -329,6 +389,7 @@ const GB_PayloadsFiles RomHackGen1UniversalPayloads[] =
     {
         GB_PayloadsFiles::UNIVERSALPAYLOADGEN1,      // ROM_HACK_NONE
         GB_PayloadsFiles::UNIVERSALPAYLOADGEN1_SHIN, // ROM_HACK_SHIN
+        GB_PayloadsFiles::UNIVERSALPAYLOADGEN1_PURERGB, // ROM_HACK_PURERGB
 };
 static_assert(sizeof(RomHackGen1UniversalPayloads) / sizeof(RomHackGen1UniversalPayloads[0]) == ROM_HACK_COUNT);
 
@@ -412,7 +473,7 @@ enum PayloadCommand
 // Gen 1 the party names overwrite the code after it, and on Gen 2 it pops the payload address
 // instead of the Gold/Silver flag. So both get code that runs like a specific payload.
 // Gen 1: ldh a, [$FE]; and a; jr z, .jump; ld a, $11; .jump: jp $0100
-// A = $11 when hGBC is set keeps Yellow and Shin in colour.
+// A = $11 when hGBC is set keeps Yellow, Yellow Legacy and Shin in colour.
 // Gen 2: pop hl; pop af; ldh a, [hCGB_GS]; jr z, .jump; ldh a, [hCGB_C]; .jump: add a, $10; rst $00
 // pop hl drops the payload address the universal payload leaves on the stack and pop af gets its
 // Gold/Silver flag, so A = [hCGB] + $10 restarts in colour when hCGB is set.

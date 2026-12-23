@@ -11,7 +11,10 @@ Pokémon Transfered using Poké Transporter GB *will* be removed from Red, Blue,
 
 These ROM hacks are supported too:
 - Pokémon Crystal Clear 2.6.0. Transfer from it like from the official games.
-- Shin Pokémon Red and Blue v1.25.0 (Red Version, Blue Version, Red JP Version and Blue JP Version). These need an extra step: on the main menu, hold SELECT and press A on TRANSFER POKéMON, then pick Shin POKéMON RED/BLUE from the list. Press B in the list to go back to the normal transfer. You have to do this every time you transfer from Shin. If the Game Boy doesn't answer after about 30 seconds, the hack wasn't picked: restart the Game Boy and try again.
+- Shin Pokémon Red, Blue and Green v1.25.0, from the patches dated 260318 (Red Version, Blue Version, Green Version, Red JP Version, Blue JP Version and the origback patches, but not the LITE ones). The patch files have the date at the end of their name. Older v1.25.0 patches show the same version on the title screen but aren't supported, so patch the ROM again with the latest ones. These games need an extra step: on the main menu, hold SELECT and press A on TRANSFER POKéMON, then pick Shin POKéMON from the list. Press B in the list to go back to the main menu. You have to do this every time you transfer from Shin. If the Game Boy doesn't answer after about 30 seconds, the hack wasn't picked: restart the Game Boy and try again.
+- Pokémon PureRGB v2.7.8 (PureRed, PureBlue and PureGreen). Pick POKéMON PureRGB from the same list as Shin, every time you transfer from it. PureRGB's special forms (like Winter Dragonair or Hardened Onix) can't be transferred and stay on the cartridge.
+- Pokémon Yellow Legacy v1.0.10. Transfer from it like from the official games. As on English Yellow, press A on the Game Boy while its list fills with DITTOs, until the transfer starts.
+- Pokémon Crystal Legacy V1.3.1, patched onto either Crystal 1.0 or 1.1 (both patches give the same ROM). Transfer from it like from the official games.
 
 Other versions of these hacks aren't supported yet. Developer notes are in [ROM hack support](docs/rom-hack-support.md).
 

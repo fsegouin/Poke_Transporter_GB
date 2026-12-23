@@ -15,6 +15,23 @@
 
 Box_Menu::Box_Menu() {};
 
+const FlexBackground VersionBoxBackgrounds[] =
+    {
+        FBG_Box_Green,   // GREEN
+        FBG_Box_Red,     // RED
+        FBG_Box_Blue,    // BLUE
+        FBG_Box_Yellow,  // YELLOW
+        FBG_Box_Gold,    // GOLD
+        FBG_Box_Silver,  // SILVER
+        FBG_Box_Crystal, // CRYSTAL
+        FBG_Box_Yellow,  // YELLOW_LEGACY
+        FBG_Box_Crystal, // CRYSTAL_LEGACY
+        FBG_Box_Red,     // PURERED
+        FBG_Box_Blue,    // PUREBLUE
+        FBG_Box_Green,   // PUREGREEN
+};
+static_assert(sizeof(VersionBoxBackgrounds) / sizeof(VersionBoxBackgrounds[0]) == NUM_VERSIONS);
+
 int Box_Menu::box_main(PokeBox* box, Version vers)
 {
     PokemonTables pkmnTables;
@@ -35,7 +52,7 @@ int Box_Menu::box_main(PokeBox* box, Version vers)
     }
     else
     {
-        load_flex_background((FlexBackground)((int)FBG_Box_Green + (int)vers), 2); // This is kinda gross, but it works
+        load_flex_background(VersionBoxBackgrounds[vers], 2);
     }
 
     REG_BG1VOFS = 0;

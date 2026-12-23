@@ -110,17 +110,31 @@ VerifySecondaryPayload: ; checks if payload matches expected size and passes ver
 ReloadCurrentBox:
 	ld [wUpdateSpritesEnabled], a ; disables sprite updates once we reload the save. On entry, a will always be equal to LOW(ReloadCurrentBox)
 	call ReplaceTextBox
+IF DEF(PURERGB)
+	ld hl, TryLoadSaveFile ; starts at LoadMainData on PureRGB, always resets carry flag at the end
+	jp TransferPokemon.bankswitch ; preserves carry flag on return
+ELSE
 	ld hl, TryLoadSaveFile + 9	; always resets carry flag at the end
 	call TransferPokemon.bankswitch ; preserves carry flag on return
 	jp SetMapTextPointer
+ENDC
 TransferPokemon: ; possible usecase: use second argument byte to change box?
 	ld [wRemoveMonFromBox], a ; a non-zero value in this address indicates we'll be removing stuff from the current active box.
+IF DEF(PURERGB)
+	push bc
+	ld d, c ; ChangeBoxData takes the new box in d
+	ld hl, ChangeBoxData
+	call .bankswitch
+	ld de, ReplaceTextBox.transferringText
+	call ReplaceTextBox.writeOwnString
+ELSE
 	ld a, c
 	ld [wCurrentMenuItem], a
 	push bc
 	ld de, ReplaceTextBox.transferringText
 	call ReplaceTextBox.writeOwnString
 	call .changeCurrentBoxBankswitch
+ENDC
 	pop bc
 	call VerifySecondaryPayload
 .removalLoop ; implementation of Gears' removal loop
@@ -135,8 +149,12 @@ TransferPokemon: ; possible usecase: use second argument byte to change box?
 .saveBox
 	ld hl, ReplaceTextBox.writeCommunicating ; the sound of the game saving will provide enough time to display this on screen
 	push hl ; ensures that new text is only written AFTER we save the game
+IF DEF(PURERGB)
+	ld hl, SaveGameData
+ELSE
 .changeCurrentBoxBankswitch
 	ld hl, ChangeCurrentBox ; resets carry flag, will just switch to the same box while saving the game.
+ENDC
 .bankswitch
 	ld b, LoadCurrentBoxDataBank
 	jp Bankswitch

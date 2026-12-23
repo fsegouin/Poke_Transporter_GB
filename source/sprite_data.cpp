@@ -639,6 +639,8 @@ void load_select_sprites(GameBoyROM currROM)
     {
     case GREEN_JP_v0:
     case GREEN_JP_v1:
+    case GREEN_EN_SHIN:
+    case GREEN_EN_PURERGB:
         label_tiles = Label_GreenTiles;
         label_palette = Label_GreenPal;
         cart_tiles = GB_ShellTiles;
@@ -654,6 +656,8 @@ void load_select_sprites(GameBoyROM currROM)
         break;
     case RED_EN:
     case RED_EN_SHIN:
+    case RED_EN_SHIN_ORIGBACK:
+    case RED_EN_PURERGB:
     case RED_JP_SHIN:
     case RED_FR:
     case RED_IT:
@@ -674,7 +678,10 @@ void load_select_sprites(GameBoyROM currROM)
 
     case BLUE_EN:
     case BLUE_EN_SHIN:
+    case BLUE_EN_SHIN_ORIGBACK:
+    case BLUE_EN_PURERGB:
     case BLUE_JP_SHIN:
+    case BLUE_JP_SHIN_ORIGBACK:
     case BLUE_FR:
     case BLUE_IT:
     case BLUE_DE:
@@ -696,6 +703,7 @@ void load_select_sprites(GameBoyROM currROM)
         break;
 
     case YELLOW_EN:
+    case YELLOW_EN_LEGACY:
     case YELLOW_FR:
     case YELLOW_IT:
     case YELLOW_DE:
@@ -763,6 +771,7 @@ void load_select_sprites(GameBoyROM currROM)
     case CRYSTAL_EN_v1:
     case CRYSTAL_EN_vA:
     case CRYSTAL_EN_CC:
+    case CRYSTAL_EN_CL:
     case CRYSTAL_FR:
     case CRYSTAL_IT:
     case CRYSTAL_DE:
@@ -810,17 +819,26 @@ void load_select_sprites(GameBoyROM currROM)
 
     case RED_EN:
     case RED_EN_SHIN:
+    case RED_EN_SHIN_ORIGBACK:
+    case RED_EN_PURERGB:
     case RED_JP_SHIN:
     case BLUE_EN:
     case BLUE_EN_SHIN:
+    case BLUE_EN_SHIN_ORIGBACK:
+    case BLUE_EN_PURERGB:
     case BLUE_JP_SHIN:
+    case BLUE_JP_SHIN_ORIGBACK:
+    case GREEN_EN_SHIN:
+    case GREEN_EN_PURERGB:
     case YELLOW_EN:
+    case YELLOW_EN_LEGACY:
     case GOLD_EN:
     case SILVER_EN:
     case CRYSTAL_EN_v0:
     case CRYSTAL_EN_v1:
     case CRYSTAL_EN_vA:
     case CRYSTAL_EN_CC:
+    case CRYSTAL_EN_CL:
         gb_flag_tiles = flag_engTiles;
         gb_flag_palette = flag_engPal;
         break;

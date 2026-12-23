@@ -213,7 +213,7 @@ void LinkConnection::loadPayloadByROM(GameBoyROM rom)
   lang = GameBoyROMLanguages[rom];
   vers = GameBoyROMVersions[rom];
 
-  static GB_ROM gb_rom_values_buffer[7];
+  static GB_ROM gb_rom_values_buffer[NUM_VERSIONS];
   const u8 *compressed_rom_values;
 
   switch (lang){

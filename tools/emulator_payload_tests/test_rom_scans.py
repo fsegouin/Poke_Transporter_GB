@@ -85,7 +85,7 @@ class SerialInterruptTest(unittest.TestCase):
     def test_japanese_gen2_stops_before_booting(self) -> None:
         result = tp.Result("synthetic.gbc", "-", "GOLD_JP_v0")
         with mock.patch.object(tp, "boot_pyboy", side_effect=AssertionError("PyBoy booted")):
-            tp.run_gen2("GOLD_JP_v0", bytes(blank_rom()), result, [], {}, b"", {})
+            tp.run_gen2("GOLD_JP_v0", bytes(blank_rom()), result, [], {}, b"", {}, tp.LinkLimits({}, 0))
         self.assertEqual(len(result.diagnostics), 1)
         self.assertIn("0x0058", result.diagnostics[0])
 
@@ -108,6 +108,24 @@ class ClockByteTest(unittest.TestCase):
         memory = {tp.SERIAL_DATA: 0x55, tp.SERIAL_CONTROL: 0x80, tp.INTERRUPT_FLAG: 0xE1}
         tp.clock_byte(SimpleNamespace(memory=memory))
         self.assertEqual(memory, {tp.SERIAL_DATA: 0x00, tp.SERIAL_CONTROL: 0x00, tp.INTERRUPT_FLAG: 0xE9})
+
+
+class HarnessTablesTest(unittest.TestCase):
+    def test_every_rom_hack_is_picked_by_a_variant(self) -> None:
+        _, variants = tp.load_link_tables()
+        self.assertEqual({tp.gen1_rom_hack(v) for v in variants}, set(tp.load_rom_hack_gen1_payloads()))
+
+    def test_every_variant_has_a_harness_entry(self) -> None:
+        _, variants = tp.load_link_tables()
+        missing = [v for v in variants if v not in tp.GEN1_META and v not in tp.GEN2_META]
+        self.assertEqual(missing, ["GOLD_KOR", "SILVER_KOR"])
+
+    def test_extra_run_variants_exist(self) -> None:
+        _, variants = tp.load_link_tables()
+        for variant in tp.UNTESTED_VARIANTS + tp.NO_PICK_VARIANTS:
+            self.assertIn(variant, variants)
+        for variant in tp.NO_PICK_VARIANTS:
+            self.assertNotEqual(tp.gen1_rom_hack(variant), "ROM_HACK_NONE")
 
 
 if __name__ == "__main__":

@@ -502,6 +502,7 @@ int main(void)
 		case (BTN_TRANSFER):
 			// Holding SELECT opens the hidden ROM hack list
 			rom_hack_list_requested = key_is_down(KEY_SELECT);
+			globalLinkCable.romHack = ROM_HACK_NONE;
 			tte_set_ink(INK_DARK_GREY);
 			obj_hide_multi(ptgb_logo_l, 2);
 			load_flex_background(FBG_Fennel, 3);

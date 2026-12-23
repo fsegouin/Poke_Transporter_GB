@@ -25,10 +25,10 @@ all:
 			versions="r b y"
 			if [ $$language == "jp" ]
 			then
-				versions="r r11 gr gr11 b y y11 y12 y13 shin_r shin_b"
+				versions="r r11 gr gr11 b y y11 y12 y13 shin_r shin_b shin_b_origback"
 			elif [ $$language == "en" ]
 			then
-				versions="r b y shin"
+				versions="r b y shin shin_gr shin_origback yl purered pureblue puregreen"
 			fi
 			for version in $${versions}
 			do
@@ -69,6 +69,12 @@ all:
 	rgblink -x -o ./$(OUTPUT_DIR)/universalPayloadGen1/universalPayloadGen1_shin.bin ./$(OUTPUT_DIR)/output.o
 	rm -f ./$(OUTPUT_DIR)/output.o
 
+	echo -e "\nStarting assembly of universalPayloadGen1.asm for PureRGB\n" >&2
+	echo "building universalPayloadGen1_purergb.bin"
+	rgbasm -D PURERGB -o ./$(OUTPUT_DIR)/output.o ./src/gen1universal/universalPayloadGen1.asm
+	rgblink -x -o ./$(OUTPUT_DIR)/universalPayloadGen1/universalPayloadGen1_purergb.bin ./$(OUTPUT_DIR)/output.o
+	rm -f ./$(OUTPUT_DIR)/output.o
+
 	for filepath in ./src/gen2specific/*.asm
 	do
 		file="$${filepath##*/}"
@@ -84,7 +90,7 @@ all:
 		do
 			versions="g s c"
 			if [ $$language == "en" ]; then
-				versions="g s c c11 cAU cc"
+				versions="g s c c11 cAU cc cl"
 			elif [ $$language == "jp" ]; then
 				versions="g g11 s s11 c"
 			elif [ $$language == "kor" ]; then

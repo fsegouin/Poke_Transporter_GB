@@ -288,7 +288,7 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
     // CMD_ROM_HACK_LIST
     {.conditional_index = CMD_ROM_HACK_LIST,
         .next_if_true = PTGB_DIA_START,
-        .next_if_false = PTGB_DIA_START},
+        .next_if_false = CMD_BACK_TO_MENU},
     // COND_ERROR_TIMEOUT_ONE
     {.conditional_index = COND_ERROR_TIMEOUT_ONE,
         .next_if_true = COND_ERROR_COM_ENDED,
@@ -555,6 +555,7 @@ static const struct
     RomHack hack;
 } rom_hack_options[] = {
     {GENERAL_option_shin, ROM_HACK_SHIN},
+    {GENERAL_option_purergb, ROM_HACK_PURERGB},
 };
 
 // Returns false if the player backs out with B
@@ -602,6 +603,25 @@ static bool rom_hack_list_main()
     }
     globalLinkCable.romHack = rom_hack_options[choice].hack;
     return true;
+}
+
+// PureRGB's special forms use species ids that are MissingNo. in the official games, they can't be transferred
+static void invalidate_purergb_forms()
+{
+    static const byte form_ids[] = {0x1F, 0x32, 0x34, 0x38, 0x56, 0x5E, 0x73, 0x86, 0x92, 0xAC, 0xAE, 0xAF};
+    for (int i = 0; i < box.getNumInBox(); i++)
+    {
+        Gen1Pokemon *curr_pkmn = static_cast<Gen1Pokemon *>(box.getGBPokemon(i));
+        const u32 species = curr_pkmn->getRawSpeciesIndexNumber();
+        for (byte form_id : form_ids)
+        {
+            if (species == form_id)
+            {
+                curr_pkmn->isValid = false;
+                break;
+            }
+        }
+    }
 }
 
 bool run_conditional(int index)
@@ -828,6 +848,12 @@ bool run_conditional(int index)
                     {
                         box.loadData(globalLinkCable.gen, globalLinkCable.lang,
                         boxDataArray);
+
+                        Version vers = globalLinkCable.vers;
+                        if (vers == PURERED || vers == PUREBLUE || vers == PUREGREEN)
+                        {
+                            invalidate_purergb_forms();
+                        }
                     }
                 }
             }
@@ -956,10 +982,9 @@ bool run_conditional(int index)
     case CMD_ROM_HACK_ENTRY:
     {
         // SELECT on TRANSFER POKéMON, or when closing the previous message, opens the
-        // ROM hack list. The pick only lasts for this attempt.
+        // ROM hack list. Link errors come back here to retry, which keeps the pick.
         const bool open_list = rom_hack_list_requested || key_is_down(KEY_SELECT);
         rom_hack_list_requested = false;
-        globalLinkCable.romHack = ROM_HACK_NONE;
         return open_list;
     }
 

@@ -44,7 +44,7 @@ REQUIREMENTS = Path(__file__).resolve().parent / "requirements.txt"
 PCCS_ROM_VALUES_DIR = REPO_ROOT / "PCCS/tools/table-generator/src/gb_rom_values"
 
 # The RomHack a Gen 1 variant's players pick, by part of the variant name. Other variants pick ROM_HACK_NONE.
-GEN1_VARIANT_ROM_HACK = {"_SHIN": "ROM_HACK_SHIN"}
+GEN1_VARIANT_ROM_HACK = {"_SHIN": "ROM_HACK_SHIN", "_PURERGB": "ROM_HACK_PURERGB"}
 # Stack pointer at the enemy party list. Measure it after walking into the Trade Center from a save:
 # jumping to the map from another state gives a different depth.
 GEN1_PARTY_LIST_SP = 0xDFE5
@@ -87,11 +87,20 @@ UNTESTED_VARIANTS = (
     "GOLD_EN",
     "CRYSTAL_EN_v1",
     "RED_EN_SHIN",
+    "GREEN_EN_SHIN",
+    "RED_EN_PURERGB",
+    "BLUE_EN_PURERGB",
+    "GREEN_EN_PURERGB",
+    "YELLOW_EN_LEGACY",
 )
 UNTESTED_LABEL = "with an unknown global checksum"
 NO_PICK_VARIANTS = (
     "RED_EN_SHIN",
     "RED_JP_SHIN",
+    "GREEN_EN_SHIN",
+    "RED_EN_PURERGB",
+    "BLUE_EN_PURERGB",
+    "GREEN_EN_PURERGB",
 )
 NO_PICK_LABEL = "without the ROM hack pick"
 # Cartridge RAM banks by header byte 0x0149.
@@ -110,10 +119,18 @@ GEN1_META = {
     "RED_EN": ("pokered_en", INTERNATIONAL_NAME_LENGTH),
     "BLUE_EN": ("pokeblue_en", INTERNATIONAL_NAME_LENGTH),
     "YELLOW_EN": ("pokeyellow_en", INTERNATIONAL_NAME_LENGTH),
+    "YELLOW_EN_LEGACY": ("pokeyellow_legacy_en", INTERNATIONAL_NAME_LENGTH),
     "RED_EN_SHIN": ("pokered_shin_en", INTERNATIONAL_NAME_LENGTH),
     "BLUE_EN_SHIN": ("pokered_shin_en", INTERNATIONAL_NAME_LENGTH),
+    "GREEN_EN_SHIN": ("pokegreen_shin_en", INTERNATIONAL_NAME_LENGTH),
+    "RED_EN_SHIN_ORIGBACK": ("pokered_shin_origback_en", INTERNATIONAL_NAME_LENGTH),
+    "BLUE_EN_SHIN_ORIGBACK": ("pokered_shin_origback_en", INTERNATIONAL_NAME_LENGTH),
     "RED_JP_SHIN": ("pokered_shin_jp", INTERNATIONAL_NAME_LENGTH),
     "BLUE_JP_SHIN": ("pokeblue_shin_jp", INTERNATIONAL_NAME_LENGTH),
+    "BLUE_JP_SHIN_ORIGBACK": ("pokeblue_shin_origback_jp", INTERNATIONAL_NAME_LENGTH),
+    "RED_EN_PURERGB": ("pokepurergb_en", INTERNATIONAL_NAME_LENGTH),
+    "BLUE_EN_PURERGB": ("pokepurergb_en", INTERNATIONAL_NAME_LENGTH),
+    "GREEN_EN_PURERGB": ("pokepurergb_en", INTERNATIONAL_NAME_LENGTH),
     **{
         f"{game}_{language}": (
             f"poke{game.lower()}_{language.lower()}",
@@ -144,7 +161,7 @@ GEN1_SPECIFIC_CALLS = ("CallFunctionInTable", "Bankswitch", "SetMapTextPointer")
 # The specific payload's text box ends with a jump to PlaceStringAndDelay3, found in bank 1 from these symbols.
 GEN1_PLACE_STRING_AND_DELAY3_SYMBOLS = ("PlaceString", "Delay3")
 # Yellow builds whose party list printing waits for A presses.
-GEN1_PRESS_A_VARIANTS = ("YELLOW_EN",)
+GEN1_PRESS_A_VARIANTS = ("YELLOW_EN", "YELLOW_EN_LEGACY")
 # Called by the specific payload's first command, ReplaceTextBox.
 GEN2_SPECIFIC_CALLS = ("Predef", "PlaceString", "DelayFrames")
 
@@ -195,6 +212,7 @@ GEN2_META = {
     "CRYSTAL_EN_v0": {"stem": "pokecrystal_en", "pccs": ("EN", "CRYSTAL")},
     "CRYSTAL_EN_v1": {"stem": "pokecrystal11_en", "pccs": ("EN", "CRYSTAL")},
     "CRYSTAL_EN_vA": {"stem": "pokecrystalAU_en", "pccs": ("EN", "CRYSTAL")},
+    "CRYSTAL_EN_CL": {"stem": "pokecrystalcl_en", "pccs": ("EN", "CRYSTAL_LEGACY")},
     **{
         f"{game}_{language}": {
             "stem": f"poke{game.lower()}_{language.lower()}",
