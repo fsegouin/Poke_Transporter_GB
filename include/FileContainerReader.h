@@ -31,6 +31,9 @@ public:
      * Note: because of this, we also only pass the decompression buffer here
      * If the decompression buffer is not large enough to hold the chunks,
      * the function will return false and the FileContainerReader will not be initialized. In this case, you should provide a larger decompression buffer and call init() again.
+     * It also returns false if there is no memory left for the file index.
+     * After a false return, readFile() and getPointerToFileInDecompressionBuffer() give an empty string.
+     * The other functions that use the file index must not be called.
      *
      * If it DOES return true, please note that the FileContainerReader will keep using the decompressionBuffer_ until
      * it gets destroyed.

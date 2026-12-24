@@ -51,6 +51,10 @@ bool FileContainerReader::init(u8 *decompressionBuffer, u32 decompressionBufferS
     // We can calculate the file offset based on them.
     const u32 indexSize = fileCount_ * FILE_INDEX_ENTRY_SIZE;
     fileIndex_ = new u16[fileCount_];
+    if(!fileIndex_)
+    {
+        return false;
+    }
     read((u8*)fileIndex_, indexSize);
 
     return true;
@@ -118,6 +122,13 @@ void FileContainerReader::read(u8 *buffer, u32 size)
 
 u8 *FileContainerReader::getPointerToFileInDecompressionBuffer(u32 fileIndex)
 {
+    if(!fileIndex_)
+    {
+        // init() failed, so give text callers an empty string.
+        static u8 empty_string = 0xFF;
+        return &empty_string;
+    }
+
     seekToFile(fileIndex);
     return decompressionBuffer_ + curPos_;
 }
@@ -130,6 +141,13 @@ void FileContainerReader::seekAndRead(u32 fileIndex, u8 *buffer, u32 size)
 
 void FileContainerReader::readFile(u32 fileIndex, u8 *buffer)
 {
+    if(!fileIndex_)
+    {
+        // init() failed, so give text callers an empty string.
+        *buffer = 0xFF;
+        return;
+    }
+
     const u32 fileSize = getFileSize(fileIndex);
     seekAndRead(fileIndex, buffer, fileSize);
 }

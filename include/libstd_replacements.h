@@ -54,6 +54,7 @@ namespace ptgb
             buffer_ = static_cast<ValueType*>(::operator new(sizeof(ValueType) * capacity_));
             if(!buffer_)
             {
+                capacity_ = 0;
                 return; // allocation failed
             }
         }
@@ -66,6 +67,7 @@ namespace ptgb
             buffer_ = static_cast<ValueType*>(::operator new(sizeof(ValueType) * capacity_));
             if(!buffer_)
             {
+                capacity_ = 0;
                 return; // allocation failed
             }
             insert(valueList, listSize);
@@ -79,6 +81,7 @@ namespace ptgb
             buffer_ = static_cast<ValueType*>(::operator new(sizeof(ValueType) * capacity_));
             if(!buffer_)
             {
+                capacity_ = 0;
                 return; // allocation failed
             }
             insert(otherList);
@@ -145,7 +148,11 @@ namespace ptgb
         {
             if(count_ == capacity_)
             {
-                reserve(capacity_ * 2);
+                reserve(capacity_ ? capacity_ * 2 : default_capacity);
+                if(count_ == capacity_)
+                {
+                    return; // allocation failed, the value is dropped
+                }
             }
             new(buffer_ + count_) ValueType(value);
             ++count_;

@@ -102,7 +102,7 @@ CFLAGS	+=	-Wall -O2\
 		$(ARCH) 
 
 CFLAGS	+=	$(INCLUDE) -ffunction-sections -fdata-sections -Os -Wall -mthumb -mcpu=arm7tdmi -mtune=arm7tdmi -fstack-usage
-CXXFLAGS	+=	$(CFLAGS) -g0 -fno-rtti -fno-exceptions -fdata-sections -ffunction-sections -std=c++20 -Wno-volatile -D_GLIBCXX_USE_CXX20_ABI=0 -fstack-usage
+CXXFLAGS	+=	$(CFLAGS) -g0 -fno-rtti -fno-exceptions -fcheck-new -fdata-sections -ffunction-sections -std=c++20 -Wno-volatile -D_GLIBCXX_USE_CXX20_ABI=0 -fstack-usage
 
 ifeq ($(BUILD_TYPE), debug)
 	CFLAGS += -O0 -g3 -DDEBUG

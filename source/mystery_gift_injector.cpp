@@ -232,14 +232,19 @@ static void pickRSEFRLGChunks(Language lang, const u8 **&chunkList, u32 &size)
  * @brief This one loads the specified textEntry index into a newly malloc'ed outBuffer.
  * It removes the colored text from the text entry if necessary and stores the actual buffer depth into outBufferDepth
  *
+ * Returns false if we ran out of memory, in which case there is nothing to free.
  * WARNING: the caller  becomes owner of the outBuffer pointer. Make sure to free() it!
  */
-static void loadProcessedTextEntry(const u16 *charset, FileContainerReader &textReader, u16 entryIndex, u8 *&outBuffer, u32 &outBufferDepth)
+static bool loadProcessedTextEntry(const u16 *charset, FileContainerReader &textReader, u16 entryIndex, u8 *&outBuffer, u32 &outBufferDepth)
 {
     const u8 *curText = textReader.getPointerToFileInDecompressionBuffer(entryIndex);
     u8 *curBuffer;
 
     outBuffer = (u8*)malloc(textReader.getFileSize(entryIndex));
+    if(!outBuffer)
+    {
+        return false;
+    }
     curBuffer = outBuffer;
 
     // Process the text entry and copy it into a temporary buffer, removing any colored text if necessary.
@@ -262,6 +267,7 @@ static void loadProcessedTextEntry(const u16 *charset, FileContainerReader &text
     ++curBuffer;
 
     outBufferDepth = curBuffer - outBuffer;
+    return true;
 }
 
 /**
@@ -269,11 +275,11 @@ static void loadProcessedTextEntry(const u16 *charset, FileContainerReader &text
  * NOTE: bufferPos should point to the exact location at which the text entry should be injected.
  * NOTE: this code originated from text_var::insert_text() and has been adapted for use in this context.
  *
- * @param charset a charset buffer to use hen injecting the text entry. It's used to detect colored text and remove it if necessary.
+ * @param charset a charset buffer to use when injecting the text entry. It's used to detect colored text and remove it if necessary.
  * @param bufferPos an offset into the buffer where the text entry should be injected.
  * @param textReader a FileContainerReader instance used to read the text entry.
  * @param entryIndex the index of the text entry to inject.
- * @return u32 the number of bytes injected into the buffer.
+ * @return u32 the number of bytes injected into the buffer, or 0 if we ran out of memory.
  */
 static u32 __attribute__((noinline)) injectTextEntryIntoBuffer(const u16 *charset, u8 *buffer, u32 bufferSize, u32 bufferPos, FileContainerReader &textReader, u16 entryIndex, bool isFirstTime)
 {
@@ -303,7 +309,10 @@ static u32 __attribute__((noinline)) injectTextEntryIntoBuffer(const u16 *charse
         }
     }
 
-    loadProcessedTextEntry(charset, textReader, selectedEntryIndex, tempBuffer, bufferDepth);
+    if(!loadProcessedTextEntry(charset, textReader, selectedEntryIndex, tempBuffer, bufferDepth))
+    {
+        return 0;
+    }
     // Move the existing buffer content to make room for the new text entry
     memmove(curBuffer + bufferDepth, curBuffer, bufferSize - bufferPos - bufferDepth);
     // now copy the processed text into the buffer at the current position
@@ -316,7 +325,10 @@ static u32 __attribute__((noinline)) injectTextEntryIntoBuffer(const u16 *charse
     // of space into account.
     if(otherEntryIndex != UINT16_MAX)
     {
-        loadProcessedTextEntry(charset, textReader, otherEntryIndex, tempBuffer, otherBufferDepth);
+        if(!loadProcessedTextEntry(charset, textReader, otherEntryIndex, tempBuffer, otherBufferDepth))
+        {
+            return 0;
+        }
         free(tempBuffer);
         if(bufferDepth < otherBufferDepth)
         {
@@ -334,7 +346,7 @@ static u32 __attribute__((noinline)) injectTextEntryIntoBuffer(const u16 *charse
  *
  * But in order to use the payload, we actually need to reinsert those at runtime.
  */
-static void __attribute__((noinline)) reinjectMysteryGiftPayloadTexts(u8 *section30Buffer, u8 *mgScriptBuffer, bool isFirstTime)
+static bool __attribute__((noinline)) reinjectMysteryGiftPayloadTexts(u8 *section30Buffer, u8 *mgScriptBuffer, bool isFirstTime)
 {
     u8 decompressionBuffer[4096];
     u16 gen3Charset[256];
@@ -352,7 +364,10 @@ static void __attribute__((noinline)) reinjectMysteryGiftPayloadTexts(u8 *sectio
 
     pickRSEFRLGChunks(lang, chunklist, chunkListSize);
     FileContainerReader textReader(chunklist, chunkListSize, sizeof(decompressionBuffer));
-    textReader.init(decompressionBuffer, sizeof(decompressionBuffer));
+    if(!textReader.init(decompressionBuffer, sizeof(decompressionBuffer)))
+    {
+        return false;
+    }
 
 
     // make the section30Buffer and mgScriptBuffer pointers point to the exact insertion position within them.
@@ -394,14 +409,23 @@ static void __attribute__((noinline)) reinjectMysteryGiftPayloadTexts(u8 *sectio
     for(unsigned i=0; i < 8; ++i)
     {
         bytesInjected = injectTextEntryIntoBuffer(gen3Charset, section30Buffer, 0x1000, section30Offset, textReader, section30TextSequence[i], isFirstTime);
+        if(!bytesInjected)
+        {
+            return false;
+        }
         section30Offset += bytesInjected;
     }
 
     for(unsigned i=0; i < 3; ++i)
     {
         bytesInjected = injectTextEntryIntoBuffer(gen3Charset, mgScriptBuffer, MG_SCRIPT_SIZE, mgScriptOffset, textReader, scriptTextSequence[i], isFirstTime);
+        if(!bytesInjected)
+        {
+            return false;
+        }
         mgScriptOffset += bytesInjected;
     }
+    return true;
 }
 
 /**
@@ -505,7 +529,7 @@ static void pickPatchFiles(u32 &gamePatchFile, u32 &languagePatchFile, u32 &spec
  * @brief This helper function will apply the BPS patch with index patchFileIndex stored in reader
  * to the srcBuffer data and store the result in dstBuffer. srcBuffer remains untouched.
  */
-static void __attribute__((noinline)) applyBPSPatchToBuffer(FileContainerReader &reader, u8* dstBuffer, u8 *srcBuffer, u32 patchFileIndex)
+static bool __attribute__((noinline)) applyBPSPatchToBuffer(FileContainerReader &reader, u8* dstBuffer, u8 *srcBuffer, u32 patchFileIndex)
 {
     // Note: you may think it's peculiar that we're malloc'ing patchBuffer below.
     // But here's the dilemma: the files in the file container may span multiple chunks.
@@ -523,23 +547,34 @@ static void __attribute__((noinline)) applyBPSPatchToBuffer(FileContainerReader 
     // (=where our multiboot rom resides)
     const u32 patchFileSize = reader.getFileSize(patchFileIndex);
     u8 *patchBuffer = (u8*)malloc(patchFileSize);
+    if(!patchBuffer)
+    {
+        return false;
+    }
     reader.readFile(patchFileIndex, patchBuffer);
     bps_patch(srcBuffer, dstBuffer, patchBuffer, patchFileSize);
     free(patchBuffer);
+    return true;
 }
 
-static void __attribute__((noinline)) patchBuffer(FileContainerReader &reader, u8 *buffer, u32 bufferSize, u32 gamePatchFileIndex, u32 languagePatchFileIndex, u32 specificPatchFileIndex)
+static bool __attribute__((noinline)) patchBuffer(FileContainerReader &reader, u8 *buffer, u32 bufferSize, u32 gamePatchFileIndex, u32 languagePatchFileIndex, u32 specificPatchFileIndex)
 {
     u8 tempBuffer[4096];
     memset(tempBuffer, 0, bufferSize);
 
-    applyBPSPatchToBuffer(reader, tempBuffer, buffer, gamePatchFileIndex);
+    if(!applyBPSPatchToBuffer(reader, tempBuffer, buffer, gamePatchFileIndex))
+    {
+        return false;
+    }
 
     // We shouldn't attempt to apply the same base payload patch twice.
-    // that's what the magic SKIP_SPECIFIC_PAYLOAD_PATCH_INDEX value is for.
+    // that's what the magic SKIP_PATCH_INDEX value is for.
     if(languagePatchFileIndex != SKIP_PATCH_INDEX)
     {
-        applyBPSPatchToBuffer(reader, buffer, tempBuffer, languagePatchFileIndex);
+        if(!applyBPSPatchToBuffer(reader, buffer, tempBuffer, languagePatchFileIndex))
+        {
+            return false;
+        }
     }
     else
     {
@@ -550,9 +585,13 @@ static void __attribute__((noinline)) patchBuffer(FileContainerReader &reader, u
     {
         // now turn the english <gametype> payload into the specific language payload.
         // the result will be stored in tempBuffer
-        applyBPSPatchToBuffer(reader, tempBuffer, buffer, specificPatchFileIndex);
+        if(!applyBPSPatchToBuffer(reader, tempBuffer, buffer, specificPatchFileIndex))
+        {
+            return false;
+        }
         memcpy(buffer, tempBuffer, bufferSize);
     }
+    return true;
 }
 
 /**
@@ -578,7 +617,7 @@ static void __attribute__((noinline)) patchBuffer(FileContainerReader &reader, u
  * NOTE: __attribute__((noinline)) is used to ensure this function gets its own stack frame and therefore the local
  * buffers don't leak into the caller's stack frame. This is important because IWRAM consumption is a big concern in PTGB.
  */
-static void __attribute__((noinline)) reconstructPregeneratedPayloads(u8* section30Buffer, u8* scriptBuffer)
+static bool __attribute__((noinline)) reconstructPregeneratedPayloads(u8* section30Buffer, u8* scriptBuffer)
 {
     const u32 patchContainerChunkSize = 4096; // defined by @chunkSize directive in the .containerdef files
     u8 decompressionBuffer[patchContainerChunkSize];
@@ -599,12 +638,15 @@ static void __attribute__((noinline)) reconstructPregeneratedPayloads(u8* sectio
     LZ77UnCompWram(script_ruby_english_1_0_lz10_bin, scriptBuffer);
 
     // patch section30
-    section30PatchesReader.init(decompressionBuffer, patchContainerChunkSize);
-    patchBuffer(section30PatchesReader, section30Buffer, 0x1000, gamePatchFile, languagePatchFile, specificPatchFile);
+    if(!section30PatchesReader.init(decompressionBuffer, patchContainerChunkSize) ||
+        !patchBuffer(section30PatchesReader, section30Buffer, 0x1000, gamePatchFile, languagePatchFile, specificPatchFile))
+    {
+        return false;
+    }
 
     // patch script
-    scriptPatchesReader.init(decompressionBuffer, patchContainerChunkSize);
-    patchBuffer(scriptPatchesReader, scriptBuffer, MG_SCRIPT_SIZE, gamePatchFile, languagePatchFile, specificPatchFile);
+    return scriptPatchesReader.init(decompressionBuffer, patchContainerChunkSize) &&
+        patchBuffer(scriptPatchesReader, scriptBuffer, MG_SCRIPT_SIZE, gamePatchFile, languagePatchFile, specificPatchFile);
 }
 
 
@@ -613,8 +655,12 @@ bool inject_mystery(PokeBox* box, bool isFirstTime)
     u32 checksum;
     u8 script_buffer[MG_SCRIPT_SIZE];
 
-    reconstructPregeneratedPayloads(global_memory_buffer, script_buffer);
-    reinjectMysteryGiftPayloadTexts(global_memory_buffer, script_buffer, isFirstTime);
+    // Bail out before anything is written to the save if we ran out of memory.
+    if(!reconstructPregeneratedPayloads(global_memory_buffer, script_buffer) ||
+        !reinjectMysteryGiftPayloadTexts(global_memory_buffer, script_buffer, isFirstTime))
+    {
+        return false;
+    }
 
     // One thing our pregeneration process obviously leaves out is the pokemon data.
     // so let's add that in now.

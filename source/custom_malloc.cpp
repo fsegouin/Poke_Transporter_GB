@@ -30,7 +30,7 @@
 #define ALLOC_MAP_START_BIT 0x80000000
 #define MALLOC_MEM_POOL_PAGE_SIZE 4
 
-extern char __end__;
+extern char __end__[];
 
 // EWRAM_BSS, so the start code clears it before the global constructors, which already allocate.
 static EWRAM_BSS uint32_t g_alloc_map[CUSTOM_MALLOC_POOL_SIZE / (32 * MALLOC_MEM_POOL_PAGE_SIZE)];
@@ -44,7 +44,7 @@ static const uint32_t mem_page_size = MALLOC_MEM_POOL_PAGE_SIZE;
 // But if we create an inline function, then we're basically doing the same thing as using it directly.
 static inline uint8_t *get_heap_start(void)
 {
-    return (uint8_t *)&__end__;
+    return (uint8_t *)__end__;
 }
 
 /// @brief This function calculates the absolute page offset/count from the start of the alloc_map until
@@ -82,11 +82,12 @@ static void convert_mem_pool_ptr_into_alloc_map_position(uint8_t *ptr, uint32_t 
 }
 
 /// @brief This function implements a speedup while scanning the allocation map for free space:
-/// If the current bit position is the first one, it will try to skip entire alloc map entries if all bits are set.
+/// It skips entire alloc map entries that have all bits set, and continues from the first bit of the next one.
 /// This is much faster than walking through each bit individually.
 /// @param end_entry Since the function can loop, we need to provide an entry position as a stop condition
 /// to avoid an infinite loop
-static void skip_wholy_allocated_map_entries(uint32_t *end_entry)
+/// @param looped set to true when we wrap around to the start of the alloc map.
+static void skip_wholy_allocated_map_entries(uint32_t *end_entry, bool *looped)
 {
 	const uint32_t *g_alloc_map_end = g_alloc_map + (sizeof(g_alloc_map) / sizeof(uint32_t));
 	if(g_alloc_map_ptr == end_entry)
@@ -97,9 +98,11 @@ static void skip_wholy_allocated_map_entries(uint32_t *end_entry)
 	while(*g_alloc_map_ptr == 0xFFFFFFFF)
 	{
 		++g_alloc_map_ptr;
+		g_alloc_map_bit = ALLOC_MAP_START_BIT;
 		if(g_alloc_map_ptr >= g_alloc_map_end)
 		{
 			g_alloc_map_ptr = g_alloc_map;
+			*looped = true;
 		}
 		if(g_alloc_map_ptr == end_entry)
 		{
@@ -203,12 +206,17 @@ extern "C"
 void* malloc(size_t size)
 {
 	uint32_t* const alloc_start = g_alloc_map_ptr;
-	const uint32_t alloc_bit_start = g_alloc_map_bit;
 	uint32_t *current_start;
 	uint32_t current_bit_start;
 	uint8_t *pool_ptr;
 	const uint16_t num_pages = get_num_pages_for_size(size);
 	bool looped = false;
+	bool full_pass = false;
+	
+	if(size > CUSTOM_MALLOC_POOL_SIZE)
+	{
+		return NULL;
+	}
 	
 	while(true)
 	{
@@ -225,14 +233,18 @@ void* malloc(size_t size)
 		}
 		else
 		{
-			if(looped && g_alloc_map_ptr == alloc_start && g_alloc_map_bit <= alloc_bit_start)
+			if(looped)
 			{
-				// we looped back to our start position. Ran out of memory I suppose
-				return NULL;
+				if(full_pass)
+				{
+					// we scanned the entire alloc map from its start. Ran out of memory I suppose
+					return NULL;
+				}
+				full_pass = true;
+				looped = false;
 			}
-			// if we're at the start of an alloc_map 32 bit entry then avoid walking through each bit one-by-one
-			// if all bits are set
-			skip_wholy_allocated_map_entries(alloc_start);
+			// avoid walking through fully allocated alloc_map entries bit by bit
+			skip_wholy_allocated_map_entries(alloc_start, &looped);
 		}
 	}
 }
@@ -240,6 +252,11 @@ void* malloc(size_t size)
 /// @brief The custom implementation of free() of the bitmap allocator described at the top of this module.
 void free(void *ptr)
 {
+	if(!ptr)
+	{
+		return;
+	}
+	
 	uint8_t* const pool_ptr = ((uint8_t*)ptr) - mem_page_size;
 	uint32_t *alloc_map_entry;
 	uint32_t alloc_map_bit;
@@ -255,6 +272,11 @@ void* realloc(void *ptr, size_t new_size)
 	if(!ptr)
 	{
 		return malloc(new_size);
+	}
+	
+	if(new_size > CUSTOM_MALLOC_POOL_SIZE)
+	{
+		return NULL;
 	}
 	
 	uint8_t* const pool_ptr = ((uint8_t*)ptr) - mem_page_size;
@@ -295,7 +317,8 @@ void* realloc(void *ptr, size_t new_size)
 			mark_block_allocated(alloc_map_entry, alloc_map_bit, original_num_pages);
 			return NULL;
 		}
-		memcpy(new_block, ptr, (copy_pages - 1) * mem_page_size);
+		// the original block is already marked as free, so the new block may overlap it.
+		memmove(new_block, ptr, (copy_pages - 1) * mem_page_size);
 		// Okay, the original block's data was copied over to a newly allocated block
 		// and the original block was marked as free.
 		return new_block;
@@ -305,6 +328,11 @@ void* realloc(void *ptr, size_t new_size)
 /// @brief Custom implementation of calloc based on our custom malloc()
 void* calloc(size_t num, size_t size)
 {
+	if(size && num > SIZE_MAX / size)
+	{
+		return NULL;
+	}
+	
 	size_t actual_size = num * size;
 	void *result = malloc(actual_size);
 	if(result)

@@ -90,6 +90,11 @@ static debug_menu_row_widget* define_toggle_row(const u16 *charset, const char* 
 [[maybe_unused]] static debug_menu_row_widget* __attribute__((noinline)) define_song_row(const u16 *charset, const char* labelText)
 {
     option_data *song_options = (option_data*)malloc(sizeof(option_data) * (MSL_NSONGS + 1));
+    if(!song_options)
+    {
+        return nullptr;
+    }
+
     song_options[0] = {
         .text = "None",
         .value = UINT32_MAX
@@ -103,7 +108,12 @@ static debug_menu_row_widget* define_toggle_row(const u16 *charset, const char* 
         };
     }
 
-    return define_debug_choice_row(charset, labelText, dbg_play_song, song_options,  MSL_NSONGS + 1, true, 0, nullptr);
+    debug_menu_row_widget *row = define_debug_choice_row(charset, labelText, dbg_play_song, song_options,  MSL_NSONGS + 1, true, 0, nullptr);
+    if(!row)
+    {
+        free(song_options);
+    }
+    return row;
 }
 
 /**

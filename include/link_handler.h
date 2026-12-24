@@ -446,8 +446,8 @@ public:
     void handleCartIO();
 
 private:
-    void loadPayload(GB_PayloadsFiles payload);
-    void loadPayloadByROM(GameBoyROM rom);
+    bool loadPayload(GB_PayloadsFiles payload);
+    bool loadPayloadByROM(GameBoyROM rom);
     void loadCurrGameFromChecksum();
     bool allPacketsProcessed();
     bool processPacket();

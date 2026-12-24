@@ -274,6 +274,11 @@ static void readFileIntoMemory(const char *path, uint8_t **outBuffer, uint16_t &
     }
 
     *outBuffer = static_cast<uint8_t *>(std::malloc(outSize));
+    if(*outBuffer == NULL)
+    {
+        fclose(f);
+        return;
+    }
 
     read_size = fread(*outBuffer, 1, outSize, f);
     fclose(f);
@@ -329,13 +334,14 @@ static void writeNames(FileContainerChunkWriter &writer, const ContainerMetadata
     }
 }
 
-static void writeFiles(FileContainerChunkWriter &writer, ContainerMetadata &meta)
+static bool writeFiles(FileContainerChunkWriter &writer, ContainerMetadata &meta)
 {
-    uint8_t *fileBuffer = NULL;
     uint16_t fileSize;
 
     for(auto &entry : meta.entries)
     {
+        uint8_t *fileBuffer = NULL;
+
         if(entry.isDummy)
         {
             // this is a dummy entry
@@ -350,12 +356,14 @@ static void writeFiles(FileContainerChunkWriter &writer, ContainerMetadata &meta
         if(!fileBuffer)
         {
             fprintf(stderr, "Failed to read file into memory: %s\n", entry.path);
-            return;
+            return false;
         }
 
         writer.write(fileBuffer, fileSize);
         free(fileBuffer);
     }
+
+    return true;
 }
 
 static bool writeContainer(ContainerMetadata &meta, const char *outPath, const char *containerDefPath)
@@ -373,9 +381,7 @@ static bool writeContainer(ContainerMetadata &meta, const char *outPath, const c
         writeNames(writer, meta);
     }
 
-    writeFiles(writer, meta);
-
-    return true;
+    return writeFiles(writer, meta);
 }
 
 static bool writeHeaderFile(const ContainerMetadata &meta, const char *headerOutPath, const char *containerDefPath)

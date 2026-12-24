@@ -140,7 +140,7 @@ extern debug_options g_debug_options;
 #define ENABLE_DEBUG_PKMN_INJECTION (true && DEBUG_MODE)
 #define ENABLE_MYSTERY_GIFT (true && DEBUG_MODE) // This is for adding in non-custom events.
 #define USE_CUSTOM_MALLOC 1
-// needs to be a value divisible by 4
+// needs to be a multiple of 128 (32 pages of 4 bytes per alloc map entry)
 #define CUSTOM_MALLOC_POOL_SIZE 8192
 
 // This option enables PTGB_MGBA_XYZ() log messages. These get printed to the mgba log window.

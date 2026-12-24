@@ -32,16 +32,9 @@ const char* ptgb::to_string(unsigned int wordVal)
 
 // when compiling with -nostdlib++, we need to provide our own operator new and delete implementations
 // Regular operator new
+// Without exceptions it returns NULL on failure, so callers need -fcheck-new (container.mk) to keep their checks.
 void* operator new(std::size_t size) {
-    void* ptr = malloc(size);
-    if (!ptr) {
-        // mimic standard behavior: throw std::bad_alloc
-        // but we can't use std::bad_alloc without libstdc++
-        // so instead we can abort or return nullptr
-        // You can also implement a custom exception if needed
-        return NULL;
-    }
-    return ptr;
+    return malloc(size);
 }
 
 // nothrow version
@@ -51,11 +44,7 @@ void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
 
 // regular array operator new
 void* operator new[](std::size_t size) {
-    void* ptr = malloc(size);
-    if (!ptr) {
-        return NULL;
-    }
-    return ptr;
+    return malloc(size);
 }
 
 // nothrow array operator new

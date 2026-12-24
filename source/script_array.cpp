@@ -15,6 +15,7 @@
 #include "text_tables.h"
 #include "translated_text.h"
 #include "dbg/debug_mode.h"
+#include "dbg/ptgb_mgba_print.h"
 #include <tonc.h>
 
 int last_error;
@@ -215,7 +216,8 @@ const script_obj_params transfer_script_params[SCRIPT_SIZE] = {
         .next_if_true = COND_ERROR_TIMEOUT_ONE},
     // CMD_IMPORT_POKEMON
     {.conditional_index = CMD_IMPORT_POKEMON,
-        .next_if_true = CMD_CONTINUE_LINK},
+        .next_if_true = CMD_CONTINUE_LINK,
+        .next_if_false = PTGB_DIA_CANCEL},
     // CMD_BACK_TO_MENU
     {.conditional_index = CMD_BACK_TO_MENU, .next_if_true = T_SCRIPT_START},
     // CMD_SHOW_PROF (unused in this manner (not used in a next_if_true).
@@ -504,11 +506,20 @@ static bool isFirstTime()
     return firstTime;
 }
 
-static void __attribute__((noinline)) convertPokeBox()
+static bool __attribute__((noinline)) convertPokeBox()
 {
     PokemonTables tables;
     newPkmn = false;
     box.convertAll(&tables);
+
+    for (int i = 0; i < box.getNumInBox(); i++)
+    {
+        if (!box.getPokemon(i))
+        {
+            return false; // allocation failed
+        }
+    }
+    return true;
 }
 
 bool run_conditional(int index)
@@ -722,8 +733,14 @@ bool run_conditional(int index)
         // we need to determine firstTime BEFORE calling convertPokeBox()
         // because convertPokeBox will call set_caught()
         const bool firstTime = isFirstTime();
-        convertPokeBox();
-        inject_mystery(&box, firstTime);
+        if (!convertPokeBox() || !inject_mystery(&box, firstTime))
+        {
+            PTGB_MGBA_ERROR("Transfer cancelled: out of memory");
+            // Nothing was saved, so drop the caught flags as well.
+            load_custom_save_data();
+            box.reset();
+            return false;
+        }
         return true;
     }
     case CMD_BACK_TO_MENU:

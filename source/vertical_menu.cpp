@@ -102,7 +102,16 @@ void vertical_menu::add_item_widgets(i_item_widget **item_widgets, unsigned num_
 
 void vertical_menu::add_item_widget(i_item_widget *item_widget)
 {
+    if (!item_widget)
+    {
+        return; // allocation failed
+    }
+    const unsigned num_items = items_.size();
     items_.push_back(item_widget);
+    if (items_.size() == num_items && settings_.should_delete_item_widgets_on_destruct)
+    {
+        delete item_widget; // allocation failed
+    }
 }
 
 void vertical_menu::clear_item_widgets()
@@ -144,6 +153,10 @@ MenuInputHandleState vertical_menu::handle_input()
     // If no items or not focused, there's nothing to handle.
     if (items_.size() <= 1 || !is_focused_)
     {
+        if (is_focused_ && settings_.allow_cancel && key_hit(KEY_B))
+        {
+            return MenuInputHandleState::CANCELLED;
+        }
         return MenuInputHandleState::NOT_HANDLED;
     }
 
@@ -197,7 +210,7 @@ MenuInputHandleState vertical_menu::handle_input()
             const unsigned num_visible_items = get_num_visible_items(settings_.height, settings_.margin_top, settings_.margin_bottom, settings_.item_height);
             const unsigned max_index = items_.size() - 1;
             
-            viewport_start_index_ = (max_index - num_visible_items) + 1;
+            viewport_start_index_ = (items_.size() > num_visible_items) ? (items_.size() - num_visible_items) : 0;
             focused_index_ = max_index;
             viewport_changed = true;
         }

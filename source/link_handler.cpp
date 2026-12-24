@@ -164,7 +164,7 @@ void LinkConnection::setup(const u16 *debug_charset)
   }
 }
 
-void LinkConnection::loadPayload(GB_PayloadsFiles payload)
+bool LinkConnection::loadPayload(GB_PayloadsFiles payload)
 {
   u32 fileSize;
   u8 decompressionBuffer[0x1000];
@@ -180,17 +180,24 @@ void LinkConnection::loadPayload(GB_PayloadsFiles payload)
   FileContainerReader reader(chunkList, 7);
   const u32 fileIndex = (u32)payload;
 
-  reader.init(decompressionBuffer, sizeof(decompressionBuffer));
+  if (!reader.init(decompressionBuffer, sizeof(decompressionBuffer)))
+  {
+    return false;
+  }
   fileSize = reader.getFileSize(fileIndex);
   reader.seekToFile(fileIndex);
   reader.read(this->payloadBuffer, fileSize);
 
   this->curr_payload_size = fileSize;
+  return true;
 }
 
-void LinkConnection::loadPayloadByROM(GameBoyROM rom)
+bool LinkConnection::loadPayloadByROM(GameBoyROM rom)
 {
-  loadPayload(GameBoyROMPayloads[rom]);
+  if (!loadPayload(GameBoyROMPayloads[rom]))
+  {
+    return false;
+  }
   lang = GameBoyROMLanguages[rom];
   vers = GameBoyROMVersions[rom];
 
@@ -224,6 +231,7 @@ void LinkConnection::loadPayloadByROM(GameBoyROM rom)
 
   LZ77UnCompWram(compressed_rom_values, gb_rom_values_buffer);
   pccsROMptr = &gb_rom_values_buffer[vers];
+  return true;
 }
 
 void LinkConnection::loadCurrGameFromChecksum()
@@ -512,19 +520,28 @@ void LinkConnection::handleStateLogic()
   case MENU_OPEN:
     if (inData == 0xD0 || inData == 0x61)
     {
+      bool payloadLoaded = false;
       if (inData == 0xD0)
       {
         gen = 1;
-        loadPayload(GB_PayloadsFiles::UNIVERSALPAYLOADGEN1);
+        payloadLoaded = loadPayload(GB_PayloadsFiles::UNIVERSALPAYLOADGEN1);
         nextOutData = 0xD4;
       }
       else if (inData == 0x61)
       {
         gen = 2;
-        loadPayload(GB_PayloadsFiles::UNIVERSALPAYLOADGEN2);
+        payloadLoaded = loadPayload(GB_PayloadsFiles::UNIVERSALPAYLOADGEN2);
         nextOutData = 0x61;
       }
-      exitState = MENU_SUCCESS;
+      if (payloadLoaded)
+      {
+        exitState = MENU_SUCCESS;
+      }
+      else
+      {
+        exitState = END;
+        lastError = UNKNOWN_GB_GAME;
+      }
     }
     break;
 
@@ -606,7 +623,7 @@ void LinkConnection::handleStateLogic()
     else if (inData == 0xFD && dataOutBufferCurrIndex > 0)
     {
       loadCurrGameFromChecksum();
-      if (currROM == GB_ROM_ERROR)
+      if (currROM == GB_ROM_ERROR || !loadPayloadByROM(currROM))
       {
         // Add in an error message thrown here once we, ya know, rewrite the text engine to make that possible
         exitState = END;
@@ -614,7 +631,6 @@ void LinkConnection::handleStateLogic()
       }
       else
       {
-        loadPayloadByROM(currROM);
         exitState = SEND_SPECIFIC_PAYLOAD;
       }
     }
